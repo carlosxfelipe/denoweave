@@ -1,13 +1,13 @@
 /**
  * DenoWeave Transformation Engine
  *
- * A lightweight, fast, and secure data transformation engine for TypeScript and Deno,
+ * A lightweight, fast, and secure data transformation engine for TypeScript and Bun,
  * inspired by DataWeave.
  *
  * ## Overview
  *
  * `@denoweave/engine` allows you to evaluate `.dwl` scripts programmatically in your
- * Deno applications. It is perfect for building ETL pipelines, API gateways, or
+ * Bun applications. It is perfect for building ETL pipelines, API gateways, or
  * any service that needs to transform complex JSON/CSV data on the fly.
  *
  * ## Quick Start
@@ -18,7 +18,7 @@
  * object containing the `payload`.
  *
  * ```typescript
- * import { evaluate } from "jsr:@denoweave/engine";
+ * import { evaluate } from "@denoweave/engine";
  *
  * const script = `
  * %dw 2.0
@@ -44,8 +44,8 @@
  * Use `splitMultiOutputScript` to parse the blocks, evaluate them, and `serialize` them to text.
  *
  * ```typescript
- * import { evaluate, splitMultiOutputScript, serialize } from "jsr:@denoweave/engine";
- * import type { Format } from "jsr:@denoweave/engine";
+ * import { evaluate, splitMultiOutputScript, serialize } from "@denoweave/engine";
+ * import type { Format } from "@denoweave/engine";
  *
  * const script = `
  * %dw 2.0

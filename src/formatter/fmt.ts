@@ -59,7 +59,8 @@ export function format(source: string): string {
   // ── Pass 1: strip trailing whitespace ─────────────────────────────────────
   const cleanLines = sourceLines.map((line) => {
     while (
-      line.length > 0 && line[line.length - 1].kind === FmtTok.WHITESPACE
+      line.length > 0 &&
+      line[line.length - 1].kind === FmtTok.WHITESPACE
     ) {
       line.pop();
     }
@@ -143,7 +144,8 @@ export function format(source: string): string {
         } else if (pText === ':') {
           // Do not add space if we are in the middle of or just after a double colon (::)
           if (
-            tok.text !== ':' && !lineText.endsWith('::') &&
+            tok.text !== ':' &&
+            !lineText.endsWith('::') &&
             !lineText.endsWith(' ')
           ) {
             lineText += ' ';
@@ -155,7 +157,9 @@ export function format(source: string): string {
           lineText += ' ';
         }
         if (
-          tok.kind === FmtTok.RBRACE && !lineText.endsWith(' ') && pText !== '{'
+          tok.kind === FmtTok.RBRACE &&
+          !lineText.endsWith(' ') &&
+          pText !== '{'
         ) {
           lineText += ' ';
         }
@@ -192,31 +196,37 @@ export function format(source: string): string {
 
     // ── Detect pendingIndent triggers ──────────────────────────────────────
     // Guard for compound operators that end with `=`: ==, !=, <=, >=
-    const prevIsCompoundPrefix = prev?.kind === FmtTok.WORD &&
-      ['=', '!', '<', '>'].includes(prev.text);
+    const prevIsCompoundPrefix =
+      prev?.kind === FmtTok.WORD && ['=', '!', '<', '>'].includes(prev.text);
     // Net bracket balance for this line (0 = balanced, >0 = unclosed openers)
     const netDepthChange = depth - depthBeforePostLoop;
 
     if (
-      last.kind === FmtTok.WORD && last.text === '=' && !prevIsCompoundPrefix
+      last.kind === FmtTok.WORD &&
+      last.text === '=' &&
+      !prevIsCompoundPrefix
     ) {
       // 1. Standalone `=` — function body on next line
       pendingIndent = true;
     } else if (
-      first.kind === FmtTok.WORD && first.text === 'if' &&
+      first.kind === FmtTok.WORD &&
+      first.text === 'if' &&
       last.kind === FmtTok.RPAREN
     ) {
       // 2. `if (condition)` ending this line
       pendingIndent = true;
     } else if (
       content.length === 1 &&
-      first.kind === FmtTok.WORD && first.text === 'else'
+      first.kind === FmtTok.WORD &&
+      first.text === 'else'
     ) {
       // 3. Bare `else` on its own line
       pendingIndent = true;
     } else if (
-      last.kind === FmtTok.WORD && last.text === '>' &&
-      prev?.kind === FmtTok.WORD && prev.text === '-' &&
+      last.kind === FmtTok.WORD &&
+      last.text === '>' &&
+      prev?.kind === FmtTok.WORD &&
+      prev.text === '-' &&
       netDepthChange === 0
     ) {
       // 4. Lambda `->` at end of line with balanced brackets

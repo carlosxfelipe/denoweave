@@ -64,7 +64,7 @@ The `..` operator allows you to recursively extract all values matching a
 specific key from anywhere within a deeply nested structure.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0

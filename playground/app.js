@@ -73,7 +73,11 @@ require(['vs/editor/editor.main'], function () {
 
   monaco.languages.setLanguageConfiguration('dataweave', {
     comments: { lineComment: '//' },
-    brackets: [['{', '}'], ['[', ']'], ['(', ')']],
+    brackets: [
+      ['{', '}'],
+      ['[', ']'],
+      ['(', ')'],
+    ],
     autoClosingPairs: [
       { open: '{', close: '}' },
       { open: '[', close: ']' },
@@ -190,9 +194,8 @@ require(['vs/editor/editor.main'], function () {
 
   // ── Ctrl+Enter shortcut ────────────────────────────────────────────────────
   [transformEditor, payloadEditor].forEach((ed) => {
-    ed.addCommand(
-      monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
-      () => runScript(),
+    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () =>
+      runScript(),
     );
   });
 
@@ -229,19 +232,18 @@ fetch('/examples')
     for (const key of Object.keys(EXAMPLES)) {
       const opt = document.createElement('option');
       opt.value = key;
-      opt.textContent = key.replace(/-/g, ' ').replace(
-        /\w/g,
-        (l) => l.toUpperCase(),
-      );
+      opt.textContent = key
+        .replace(/-/g, ' ')
+        .replace(/\w/g, (l) => l.toUpperCase());
       select.appendChild(opt);
     }
   })
   .catch((err) => console.error('Failed to load examples:', err));
 
 // ── Example selector ──────────────────────────────────────────────────────────
-document.getElementById('exampleSelect').addEventListener(
-  'change',
-  function () {
+document
+  .getElementById('exampleSelect')
+  .addEventListener('change', function () {
     const key = this.value;
     if (!key || !EXAMPLES[key]) return;
     if (!globalThis._monacoReady) return;
@@ -266,13 +268,12 @@ document.getElementById('exampleSelect').addEventListener(
       'idle',
       `Loaded example: ${this.options[this.selectedIndex]?.text || key}`,
     );
-  },
-);
+  });
 
 // ── Payload Format Selector ───────────────────────────────────────────────────
-document.getElementById('payloadFormatSelect').addEventListener(
-  'change',
-  function () {
+document
+  .getElementById('payloadFormatSelect')
+  .addEventListener('change', function () {
     const format = this.value;
     globalThis._payloadFormat = format;
     globalThis._xlsxBase64 = null; // reset binary payload on format change
@@ -295,13 +296,12 @@ document.getElementById('payloadFormatSelect').addEventListener(
         monacoLang,
       );
     }
-  },
-);
+  });
 
 // ── XLSX file upload ──────────────────────────────────────────────────────────
-document.getElementById('xlsxFileInput').addEventListener(
-  'change',
-  function () {
+document
+  .getElementById('xlsxFileInput')
+  .addEventListener('change', function () {
     const file = this.files && this.files[0];
     const nameEl = document.getElementById('xlsxFileName');
     if (!file) {
@@ -331,8 +331,7 @@ document.getElementById('xlsxFileInput').addEventListener(
       );
     };
     reader.readAsArrayBuffer(file);
-  },
-);
+  });
 
 /** Map adapter format id to Monaco editor language id. */
 function formatToMonacoLang(format) {
@@ -367,14 +366,15 @@ function setStatus(state, message, time) {
   const dot = document.getElementById('statusDot');
   const text = document.getElementById('statusText');
   const ts = document.getElementById('statusTime');
-  dot.className = 'status-dot ' +
+  dot.className =
+    'status-dot ' +
     (state === 'ok'
       ? 'ok'
       : state === 'error'
-      ? 'error'
-      : state === 'running'
-      ? 'running'
-      : '');
+        ? 'error'
+        : state === 'running'
+          ? 'running'
+          : '');
   text.textContent = message;
   ts.textContent = time ? `${time}ms` : '';
 }
@@ -426,10 +426,9 @@ async function runScript() {
 
     if (!resp.ok || data.error) {
       const msg = data.error || 'Unknown error';
-      out.innerHTML =
-        `<div class="output-error anim-in"><div class="output-error-label">✖ Runtime Error</div>${
-          escapeHtml(msg)
-        }</div>`;
+      out.innerHTML = `<div class="output-error anim-in"><div class="output-error-label">✖ Runtime Error</div>${escapeHtml(
+        msg,
+      )}</div>`;
       setStatus('error', 'Evaluation failed', elapsed);
     } else if (data.binary && data.format === 'xlsx') {
       // Binary XLSX output: offer a download link
@@ -473,16 +472,14 @@ async function runScript() {
     }
   } catch (err) {
     const elapsed = Math.round(performance.now() - t0);
-    out.innerHTML =
-      `<div class="output-error anim-in"><div class="output-error-label">✖ Network Error</div>${
-        escapeHtml(String(err))
-      }</div>`;
+    out.innerHTML = `<div class="output-error anim-in"><div class="output-error-label">✖ Network Error</div>${escapeHtml(
+      String(err),
+    )}</div>`;
     setStatus('error', 'Request failed', elapsed);
   }
 
   btn.disabled = false;
-  btn.innerHTML =
-    `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run`;
+  btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg> Run`;
 }
 
 // ── Format script ─────────────────────────────────────────────────────────────
@@ -547,10 +544,11 @@ document.getElementById('copyBtn').addEventListener('click', async function () {
     await navigator.clipboard.writeText(globalThis._lastOutput);
     this.textContent = '✓ Copied!';
     setTimeout(() => {
-      this.innerHTML =
-        `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
+      this.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
     }, 1800);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 // ── Run button ────────────────────────────────────────────────────────────────

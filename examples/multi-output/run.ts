@@ -10,16 +10,17 @@
  *   - Named functions (fun) shared across both output blocks
  *
  * Run with:
- *   deno run --allow-read --allow-write examples/multi-output/run.ts
+ *   bun run examples/multi-output/run.ts
  *
  * Or via the CLI directly (routing outputs to files):
- *   deno task cli --allow-write \
- *                 --script examples/multi-output/transform.dwl \
- *                 --input  examples/multi-output/input.json \
- *                 --target 1:out.json \
- *                 --target 2:out.csv
+ *   bun run cli \
+ *     --script examples/multi-output/transform.dwl \
+ *     --input  examples/multi-output/input.json \
+ *     --target 1:out.json \
+ *     --target 2:out.csv
  */
 
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   evaluate,
   splitMultiOutputScript,
@@ -31,8 +32,8 @@ try {
   const scriptPath = new URL('./transform.dwl', import.meta.url);
   const inputPath = new URL('./input.json', import.meta.url);
 
-  const source = Deno.readTextFileSync(scriptPath);
-  const payload = JSON.parse(Deno.readTextFileSync(inputPath));
+  const source = readFileSync(scriptPath, 'utf8');
+  const payload = JSON.parse(readFileSync(inputPath, 'utf8'));
 
   // Split the script into individual output blocks
   const blocks = splitMultiOutputScript(source);
@@ -55,7 +56,7 @@ try {
     console.log(serialized);
 
     const outputPath = new URL(`./output_${i + 1}.${outFmt}`, import.meta.url);
-    Deno.writeTextFileSync(outputPath, serialized);
+    writeFileSync(outputPath, serialized, 'utf8');
     generatedFiles.push(outputPath.pathname);
   }
 

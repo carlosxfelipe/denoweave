@@ -39,7 +39,7 @@ export const HELP_TEXT = `
 DenoWeave — CLI
 
 USAGE:
-  deno run --allow-read src/cli/main.ts [OPTIONS]
+  bun run src/cli/main.ts [OPTIONS]
 
 OPTIONS:
   -i, --input   <file>      Input data file (use - for stdin)
@@ -57,36 +57,36 @@ OPTIONS:
       --props   <file>      Load a properties file (.properties, .json, .yaml)
                             Provides values for the p("key") function.
       --target  <idx:file>  Write the output block at <idx> (1-based) to <file>
-                            Requires --allow-write permission. (repeatable)
+                            (repeatable)
   -h, --help                Show this help message
   -v, --version             Show version
 
 EXAMPLES:
   # Filter active users from a JSON file
-  deno run --allow-read src/cli/main.ts \\
+  bun run src/cli/main.ts \\
     --input data.json \\
     --expr 'payload.users filter ((u) -> u.active)'
 
   # Transform CSV to JSON
-  deno run --allow-read src/cli/main.ts \\
+  bun run src/cli/main.ts \\
     --input users.csv --out json \\
     --expr 'payload map ((r) -> { name: upper(r.name), score: r.score })'
 
   # Read DSL from a script file
-  deno run --allow-read src/cli/main.ts \\
+  bun run src/cli/main.ts \\
     --input data.json --script transform.dw
 
   # Pipe from stdin
-  cat data.json | deno run --allow-read src/cli/main.ts \\
+  cat data.json | bun run src/cli/main.ts \\
     --expr 'payload map ((u) -> u.name)'
 
   # JSON → XML
-  deno run --allow-read src/cli/main.ts \\
+  bun run src/cli/main.ts \\
     --input data.json --out xml \\
     --expr 'groupBy(payload, (r) -> r.category)'
 
   # Script with vars and properties
-  echo '{"id":1}' | deno run --allow-read src/cli/main.ts \\
+  echo '{"id":1}' | bun run src/cli/main.ts \\
     --script transform.dwl \\
     --var 'env=production' --var 'config={"timeout":30}' \\
     --props app.properties

@@ -1,0 +1,23 @@
+{
+  "name": "@denoweave/engine",
+  "version": "0.1.1",
+  "license": "MIT",
+  "description": "DenoWeave: a lightweight data transformation engine built in TypeScript + Bun",
+  "type": "module",
+  "exports": {
+    ".": "./src/mod.ts"
+  },
+  "scripts": {
+    "test": "bun test src/",
+    "test:watch": "bun test --watch src/",
+    "cli": "bun run src/cli/main.ts",
+    "compile": "bun build --compile src/cli/main.ts --outfile build/denoweave",
+    "playground": "bun run playground/server.ts",
+    "fmt": "bun fmt --no-script && bun run fmt:dwl",
+    "fmt:check": "bun fmt --no-script --check && bun run fmt:dwl:check",
+    "fmt:ts": "bun fmt --no-script",
+    "fmt:ts:check": "bun fmt --no-script --check",
+    "fmt:dwl": "bun run tools/fmt_dwl.ts",
+    "fmt:dwl:check": "bun run tools/fmt_dwl.ts --check"
+  }
+}

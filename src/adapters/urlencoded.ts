@@ -2,7 +2,7 @@ import type { DWObject, Value } from '../evaluator/environment.ts';
 
 /**
  * application/x-www-form-urlencoded adapter.
- * Uses the native URLSearchParams Web API (available in Deno and modern browsers).
+ * Uses the native URLSearchParams Web API (available in Bun and modern browsers).
  * Keys that appear multiple times are collapsed into an Array.
  */
 
@@ -39,9 +39,7 @@ export function toURLEncoded(value: Value): string {
   } else if (Array.isArray(value)) {
     // Array of [key, value] pairs
     for (const item of value as Value[]) {
-      if (
-        item && typeof item === 'object' && !Array.isArray(item)
-      ) {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
         const obj = item as DWObject;
         const keys = Object.keys(obj);
         if (keys.length >= 2) {

@@ -343,7 +343,8 @@ export class Parser {
       // If we see '::' or we are directly at EOF/next token without 'from'/'as'/','
       if (
         this.check(TokenType.DOUBLE_COLON) ||
-        (!this.check(TokenType.AS) && !this.check(TokenType.COMMA) &&
+        (!this.check(TokenType.AS) &&
+          !this.check(TokenType.COMMA) &&
           !this.check(TokenType.FROM))
       ) {
         imports = 'namespace';
@@ -473,7 +474,8 @@ export class Parser {
       const op = this.advance();
 
       // Determine if we need to parse a lambda or just a regular expression
-      const isHigherOrder = op.type === TokenType.MAP ||
+      const isHigherOrder =
+        op.type === TokenType.MAP ||
         op.type === TokenType.FILTER ||
         op.type === TokenType.REDUCE ||
         HIGHER_ORDER_INFIX_FUNCTIONS.has(op.value);
@@ -549,7 +551,8 @@ export class Parser {
     if (!this.check(TokenType.IDENT)) return false;
     const val = this.peek().value;
     if (
-      !HIGHER_ORDER_INFIX_FUNCTIONS.has(val) && !VALUE_INFIX_FUNCTIONS.has(val)
+      !HIGHER_ORDER_INFIX_FUNCTIONS.has(val) &&
+      !VALUE_INFIX_FUNCTIONS.has(val)
     ) {
       return false;
     }
@@ -1103,11 +1106,11 @@ export class Parser {
         // That means a literal-key conditional property: (key: value) if (cond)
         const nextTok = this.peek();
         const nextNextTok = this.peekAhead(1);
-        const isLiteralKeyProp = (
-          nextTok.type === TokenType.IDENT ||
-          Object.values(KEYWORDS).includes(nextTok.type) ||
-          nextTok.type === TokenType.STRING
-        ) && nextNextTok?.type === TokenType.COLON;
+        const isLiteralKeyProp =
+          (nextTok.type === TokenType.IDENT ||
+            Object.values(KEYWORDS).includes(nextTok.type) ||
+            nextTok.type === TokenType.STRING) &&
+          nextNextTok?.type === TokenType.COLON;
 
         if (isLiteralKeyProp) {
           // `(key: value) [if (cond)]`
@@ -1115,18 +1118,18 @@ export class Parser {
           const propKey: AST.Identifier | AST.Literal =
             keyTokInner.type === TokenType.STRING
               ? {
-                type: 'Literal',
-                value: keyTokInner.value,
-                raw: `"${keyTokInner.value}"`,
-                line: keyTokInner.line,
-                column: keyTokInner.column,
-              }
+                  type: 'Literal',
+                  value: keyTokInner.value,
+                  raw: `"${keyTokInner.value}"`,
+                  line: keyTokInner.line,
+                  column: keyTokInner.column,
+                }
               : {
-                type: 'Identifier',
-                name: keyTokInner.value,
-                line: keyTokInner.line,
-                column: keyTokInner.column,
-              };
+                  type: 'Identifier',
+                  name: keyTokInner.value,
+                  line: keyTokInner.line,
+                  column: keyTokInner.column,
+                };
           this.expect(TokenType.COLON);
           const propValue = this.parseExpression();
           this.expect(TokenType.RPAREN);
@@ -1145,14 +1148,16 @@ export class Parser {
               condition: cond,
               consequent: {
                 type: 'ObjectExpression',
-                properties: [{
-                  type: 'Property',
-                  key: propKey,
-                  value: propValue,
-                  shorthand: false,
-                  line: parenTok.line,
-                  column: parenTok.column,
-                }],
+                properties: [
+                  {
+                    type: 'Property',
+                    key: propKey,
+                    value: propValue,
+                    shorthand: false,
+                    line: parenTok.line,
+                    column: parenTok.column,
+                  },
+                ],
                 line: parenTok.line,
                 column: parenTok.column,
               },
@@ -1210,12 +1215,14 @@ export class Parser {
                 condition: cond,
                 consequent: {
                   type: 'ObjectExpression',
-                  properties: [{
-                    type: 'DynamicExpansion',
-                    expression: expr,
-                    line: parenTok.line,
-                    column: parenTok.column,
-                  }],
+                  properties: [
+                    {
+                      type: 'DynamicExpansion',
+                      expression: expr,
+                      line: parenTok.line,
+                      column: parenTok.column,
+                    },
+                  ],
                   line: parenTok.line,
                   column: parenTok.column,
                 },
@@ -1247,7 +1254,8 @@ export class Parser {
       } else {
         let key: AST.Identifier | AST.Literal;
 
-        const isProp = keyTok.type === TokenType.IDENT ||
+        const isProp =
+          keyTok.type === TokenType.IDENT ||
           Object.values(KEYWORDS).includes(keyTok.type);
 
         if (isProp) {
@@ -1520,7 +1528,8 @@ export class Parser {
 
   private expectPropName(): Token {
     const tok = this.peek();
-    const isProp = tok.type === TokenType.IDENT ||
+    const isProp =
+      tok.type === TokenType.IDENT ||
       tok.type === TokenType.STRING ||
       Object.values(KEYWORDS).includes(tok.type);
     if (!isProp) {

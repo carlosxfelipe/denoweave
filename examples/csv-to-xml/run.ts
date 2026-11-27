@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 import { parse, serialize } from '@denoweave/adapters/index.ts';
 
@@ -6,8 +7,8 @@ try {
   const scriptPath = new URL('./transform.dwl', import.meta.url);
   const payloadPath = new URL('./input.csv', import.meta.url);
 
-  const script = Deno.readTextFileSync(scriptPath);
-  const rawCsv = Deno.readTextFileSync(payloadPath);
+  const script = readFileSync(scriptPath, 'utf8');
+  const rawCsv = readFileSync(payloadPath, 'utf8');
 
   // Parse the CSV input into a native JS structure
   const payload = parse(rawCsv, 'csv');
@@ -17,7 +18,7 @@ try {
     requestPath: '/employees',
     headers: {
       'content-type': 'text/csv',
-      'accept': 'application/xml',
+      accept: 'application/xml',
     },
     queryParams: {},
   };
@@ -35,7 +36,7 @@ try {
   const answer = prompt('\nDo you want to generate the output file? (y/n):');
   if (answer && ['y', 'yes'].includes(answer.trim().toLowerCase())) {
     const outputPath = new URL('./output.xml', import.meta.url);
-    Deno.writeTextFileSync(outputPath, outputXml);
+    writeFileSync(outputPath, outputXml, 'utf8');
     console.log(
       `Output file successfully generated at: ${outputPath.pathname}`,
     );

@@ -1,7 +1,7 @@
 /**
- * Pure TypeScript / Deno ZIP reader and writer.
+ * Pure TypeScript / Bun ZIP reader and writer.
  * Zero npm dependencies — uses only the Web Streams API (DecompressionStream /
- * CompressionStream) which is available natively in Deno.
+ * CompressionStream) which is available natively in Bun.
  *
  * Supports:
  *   - Reading: stored (method=0) and DEFLATE (method=8) entries
@@ -15,7 +15,7 @@ const CRC_TABLE: Uint32Array = (() => {
   for (let i = 0; i < 256; i++) {
     let c = i;
     for (let j = 0; j < 8; j++) {
-      c = c & 1 ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     t[i] = c;
   }
@@ -23,11 +23,11 @@ const CRC_TABLE: Uint32Array = (() => {
 })();
 
 export function crc32(data: Uint8Array): number {
-  let crc = 0xFFFFFFFF;
+  let crc = 0xffffffff;
   for (const byte of data) {
-    crc = CRC_TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+    crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
   }
-  return (crc ^ 0xFFFFFFFF) >>> 0;
+  return (crc ^ 0xffffffff) >>> 0;
 }
 
 // ── Little-endian helpers ─────────────────────────────────────────────────────
@@ -37,20 +37,25 @@ function readU16LE(buf: Uint8Array, offset: number): number {
 }
 
 function readU32LE(buf: Uint8Array, offset: number): number {
-  return (buf[offset] | (buf[offset + 1] << 8) | (buf[offset + 2] << 16) |
-    (buf[offset + 3] << 24)) >>> 0;
+  return (
+    (buf[offset] |
+      (buf[offset + 1] << 8) |
+      (buf[offset + 2] << 16) |
+      (buf[offset + 3] << 24)) >>>
+    0
+  );
 }
 
 function writeU16LE(buf: Uint8Array, offset: number, value: number): void {
-  buf[offset] = value & 0xFF;
-  buf[offset + 1] = (value >>> 8) & 0xFF;
+  buf[offset] = value & 0xff;
+  buf[offset + 1] = (value >>> 8) & 0xff;
 }
 
 function writeU32LE(buf: Uint8Array, offset: number, value: number): void {
-  buf[offset] = value & 0xFF;
-  buf[offset + 1] = (value >>> 8) & 0xFF;
-  buf[offset + 2] = (value >>> 16) & 0xFF;
-  buf[offset + 3] = (value >>> 24) & 0xFF;
+  buf[offset] = value & 0xff;
+  buf[offset + 1] = (value >>> 8) & 0xff;
+  buf[offset + 2] = (value >>> 16) & 0xff;
+  buf[offset + 3] = (value >>> 24) & 0xff;
 }
 
 // ── Async decompressor / compressor ──────────────────────────────────────────
@@ -60,9 +65,11 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const writer = ds.writable.getWriter();
   const reader = ds.readable.getReader();
   writer.write(
-    new Uint8Array(data.buffer, data.byteOffset, data.byteLength) as Uint8Array<
-      ArrayBuffer
-    >,
+    new Uint8Array(
+      data.buffer,
+      data.byteOffset,
+      data.byteLength,
+    ) as Uint8Array<ArrayBuffer>,
   );
   writer.close();
   const chunks: Uint8Array[] = [];
@@ -79,9 +86,11 @@ async function deflateRaw(data: Uint8Array): Promise<Uint8Array> {
   const writer = cs.writable.getWriter();
   const reader = cs.readable.getReader();
   writer.write(
-    new Uint8Array(data.buffer, data.byteOffset, data.byteLength) as Uint8Array<
-      ArrayBuffer
-    >,
+    new Uint8Array(
+      data.buffer,
+      data.byteOffset,
+      data.byteLength,
+    ) as Uint8Array<ArrayBuffer>,
   );
   writer.close();
   const chunks: Uint8Array[] = [];
@@ -111,9 +120,9 @@ export interface ZipEntry {
   data: Uint8Array; // uncompressed
 }
 
-const SIG_LOCAL = 0x04034B50;
-const SIG_CENTRAL = 0x02014B50;
-const SIG_EOCD = 0x06054B50;
+const SIG_LOCAL = 0x04034b50;
+const SIG_CENTRAL = 0x02014b50;
+const SIG_EOCD = 0x06054b50;
 
 /** Read all entries from a ZIP archive (as Uint8Array). */
 export async function readZip(zipData: Uint8Array): Promise<ZipEntry[]> {
@@ -182,7 +191,8 @@ export async function readZip(zipData: Uint8Array): Promise<ZipEntry[]> {
     }
 
     if (
-      uncompressedData.length !== uncompressedSize && uncompressedSize !== 0
+      uncompressedData.length !== uncompressedSize &&
+      uncompressedSize !== 0
     ) {
       // Some ZIPs have 0 for size in central dir when using data descriptor — accept
     }
@@ -206,7 +216,7 @@ export async function writeZip(files: ZipWriteEntry[]): Promise<Uint8Array> {
   const enc = new TextEncoder();
 
   // DOS epoch (1980-01-01 00:00:00) for modification time
-  const dosDate = 0x4A21; // 2021-01-01
+  const dosDate = 0x4a21; // 2021-01-01
   const dosTime = 0x0000;
 
   interface LocalEntry {

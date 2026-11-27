@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 import { parse, serialize } from '@denoweave/adapters/index.ts';
 
@@ -5,8 +6,8 @@ try {
   const scriptPath = new URL('./transform.dwl', import.meta.url);
   const payloadPath = new URL('./input.ndjson', import.meta.url);
 
-  const script = Deno.readTextFileSync(scriptPath);
-  const rawNdjson = Deno.readTextFileSync(payloadPath);
+  const script = readFileSync(scriptPath, 'utf8');
+  const rawNdjson = readFileSync(payloadPath, 'utf8');
 
   // Parse each NDJSON line into an array of objects
   const payload = parse(rawNdjson, 'ndjson');
@@ -19,7 +20,7 @@ try {
   const answer = prompt('\nDo you want to generate the output file? (y/n):');
   if (answer && ['y', 'yes'].includes(answer.trim().toLowerCase())) {
     const outputPath = new URL('./output.json', import.meta.url);
-    Deno.writeTextFileSync(outputPath, outputJson);
+    writeFileSync(outputPath, outputJson, 'utf8');
     console.log(
       `Output file successfully generated at: ${outputPath.pathname}`,
     );

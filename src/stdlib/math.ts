@@ -10,32 +10,27 @@ export const MATH_FUNCTIONS: Record<string, Value> = {
     return Math.round((n as number) * factor) / factor;
   }) as DWFunction,
   sqrt: ((n: Value): Value => Math.sqrt(n as number)) as DWFunction,
-  pow:
-    ((base: Value, exp: Value): Value =>
-      Math.pow(base as number, exp as number)) as DWFunction,
+  pow: ((base: Value, exp: Value): Value =>
+    Math.pow(base as number, exp as number)) as DWFunction,
   log: ((n: Value): Value => Math.log(n as number)) as DWFunction,
   log10: ((n: Value): Value => Math.log10(n as number)) as DWFunction,
-  mod:
-    ((a: Value, b: Value): Value =>
-      (a as number) % (b as number)) as DWFunction,
+  mod: ((a: Value, b: Value): Value =>
+    (a as number) % (b as number)) as DWFunction,
   random: ((): Value => Math.random()) as DWFunction,
-  randomInt:
-    ((n: Value): Value =>
-      Math.floor(Math.random() * (n as number))) as DWFunction,
+  randomInt: ((n: Value): Value =>
+    Math.floor(Math.random() * (n as number))) as DWFunction,
 
-  isDecimal:
-    ((n: Value): Value => typeof n === 'number' && n % 1 !== 0) as DWFunction,
+  isDecimal: ((n: Value): Value =>
+    typeof n === 'number' && n % 1 !== 0) as DWFunction,
   isInteger: ((n: Value): Value => Number.isInteger(n as number)) as DWFunction,
   PI: Math.PI,
   E: Math.E,
 
   // Scalar min/max (vs. array min/max in array.ts)
-  minOf:
-    ((a: Value, b: Value): Value =>
-      Math.min(a as number, b as number)) as DWFunction,
-  maxOf:
-    ((a: Value, b: Value): Value =>
-      Math.max(a as number, b as number)) as DWFunction,
+  minOf: ((a: Value, b: Value): Value =>
+    Math.min(a as number, b as number)) as DWFunction,
+  maxOf: ((a: Value, b: Value): Value =>
+    Math.max(a as number, b as number)) as DWFunction,
 
   // Type helpers
   isNull: ((v: Value): Value => v === null) as DWFunction,

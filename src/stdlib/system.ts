@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import type { DWFunction, Value } from '../evaluator/environment.ts';
 import {
   type Format,
@@ -22,7 +24,7 @@ export const SYSTEM_FUNCTIONS: Record<string, Value> = {
 
   /**
    * `p(key)` — Read a property by key.
-   * Priority: injected properties store → Deno env vars.
+   * Priority: injected properties store → Bun/process env vars.
    * Returns null (not an error) when the key is not found,
    * so it can be chained with `default`.
    */
@@ -31,15 +33,7 @@ export const SYSTEM_FUNCTIONS: Record<string, Value> = {
     if (Object.prototype.hasOwnProperty.call(_properties, k)) {
       return _properties[k];
     }
-    // Fallback: environment variable (if running in Deno/Node with Deno polyfill)
-    if (typeof Deno !== 'undefined' && Deno.env) {
-      try {
-        return Deno.env.get(k) ?? null;
-      } catch {
-        return null;
-      }
-    }
-    return null;
+    return process.env[k] ?? null;
   }) as DWFunction,
 
   try: ((lambda: Value): Value => {
@@ -73,7 +67,9 @@ export const SYSTEM_FUNCTIONS: Record<string, Value> = {
     } else if (mime.includes('xml') || url.endsWith('.xml')) {
       format = 'xml';
     } else if (
-      mime.includes('yaml') || mime.includes('yml') || url.endsWith('.yaml') ||
+      mime.includes('yaml') ||
+      mime.includes('yml') ||
+      url.endsWith('.yaml') ||
       url.endsWith('.yml')
     ) {
       format = 'yaml';
@@ -86,19 +82,13 @@ export const SYSTEM_FUNCTIONS: Record<string, Value> = {
     }
 
     let lastErr: unknown;
-    if (typeof Deno !== 'undefined' && Deno.readTextFileSync) {
-      for (const p of pathsToTry) {
-        try {
-          content = Deno.readTextFileSync(p);
-          break;
-        } catch (e) {
-          lastErr = e;
-        }
+    for (const p of pathsToTry) {
+      try {
+        content = readFileSync(p, 'utf8');
+        break;
+      } catch (e) {
+        lastErr = e;
       }
-    } else {
-      lastErr = new Error(
-        'File system access is not available in this environment.',
-      );
     }
 
     if (content === undefined) {

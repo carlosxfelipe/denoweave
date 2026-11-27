@@ -1,7 +1,7 @@
 # Examples
 
-All examples below use `jsr:@denoweave/engine` as a library. Each snippet is a
-self-contained Deno program you can run directly.
+All examples below use `@denoweave/engine` as a library. Each snippet is a
+self-contained Bun program you can run directly.
 
 ## JSON to JSON — Order Transformation
 
@@ -9,7 +9,7 @@ Demonstrates: `type` hints, `fun`, `var`, `match/case`, `do` blocks, `map`,
 `reduce`, `sizeOf`, `now()`.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0
@@ -79,7 +79,7 @@ returns `{ success: true, value }` or `{ success: false, error: { message } }`,
 preventing a single bad record from aborting the entire transformation.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0
@@ -125,7 +125,7 @@ Demonstrates: ISO 8601 Date and Period literals, date arithmetic, `as Date`,
 `as DateTime`, `as Period`.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0
@@ -161,7 +161,7 @@ console.log(JSON.stringify(result, null, 2));
 Demonstrates: recursively extracting a key from an arbitrarily nested structure.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0
@@ -178,16 +178,21 @@ const result = evaluate(script, {
     company: {
       departments: [
         {
-          employees: [{ name: 'Alice', role: 'Engineer' }, {
-            name: 'Bob',
-            role: 'Manager',
-          }],
+          employees: [
+            { name: 'Alice', role: 'Engineer' },
+            {
+              name: 'Bob',
+              role: 'Manager',
+            },
+          ],
         },
         {
-          employees: [{
-            name: 'Charlie',
-            contacts: [{ name: 'Dave', role: 'Engineer' }],
-          }],
+          employees: [
+            {
+              name: 'Charlie',
+              contacts: [{ name: 'Dave', role: 'Engineer' }],
+            },
+          ],
         },
       ],
     },
@@ -205,7 +210,7 @@ console.log(JSON.stringify(result, null, 2));
 Demonstrates: importing functions from a local `.dwl` module using `import`.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 // Provide a moduleResolver so the engine can locate custom modules
 const moduleResolver = (moduleName: string): string => {
@@ -247,7 +252,7 @@ import {
   type Format,
   serialize,
   splitMultiOutputScript,
-} from 'jsr:@denoweave/engine';
+} from '@denoweave/engine';
 
 const script = `
 %dw 2.0
@@ -294,7 +299,7 @@ passed as a regular key inside the context object and accessed inside scripts
 with `vars.myKey`.
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 const script = `
 %dw 2.0

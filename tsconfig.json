@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "skipLibCheck": true,
+    "paths": {
+      "@denoweave/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "playground/**/*.ts",
+    "tools/**/*.ts",
+    "examples/**/*.ts"
+  ]
+}

@@ -1,45 +1,39 @@
 # Getting Started with DenoWeave
 
 DenoWeave is an independent implementation of a DataWeave-compatible runtime for
-Deno, written from scratch in TypeScript.
+**Bun**, written from scratch in TypeScript.
 
-This guide will show you how to start a new project, install the DenoWeave
-engine from JSR, and use it programmatically in your applications.
+This guide will show you how to start a new Bun project, connect the DenoWeave
+engine, and use it programmatically in your applications.
 
 ## 1. Create a New Project
 
-If you don't have a Deno project set up yet, you can create a new one using the
-Deno CLI. Open your terminal and run:
+If you don't have a Bun project set up yet, create one using the Bun CLI:
 
 ```bash
 mkdir my-denoweave-app
 cd my-denoweave-app
-deno init
+bun init -y
 ```
 
-This will generate a basic project structure with a `main.ts` file and a
-`deno.json` configuration file.
+This will generate a basic project structure with an `index.ts` file and a
+`package.json` configuration file.
 
-## 2. Install DenoWeave
+## 2. Import DenoWeave
 
-DenoWeave is published to the JSR registry. You can add it to your project with
-a single command:
-
-```bash
-deno add jsr:@denoweave/engine
-```
-
-This updates your `deno.json` to include the `@denoweave/engine` dependency.
+Copy or link the `src/` directory (or add this repository as a local/git
+dependency in `package.json`), then import directly from `@denoweave/engine` or
+`./src/mod.ts`.
 
 ## 3. Basic Usage (Evaluating Scripts)
 
 The most common use case is evaluating a DataWeave script against an input
 payload. You can use the `evaluate` function for this.
 
-Open your `main.ts` and add the following:
+Open your `index.ts` and add the following:
 
 ```typescript
-import { evaluate } from 'jsr:@denoweave/engine';
+import { evaluate } from '@denoweave/engine';
 
 // 1. Define your DataWeave script
 const script = `
@@ -76,7 +70,7 @@ console.log(result);
 Run your code:
 
 ```bash
-deno run main.ts
+bun run index.ts
 ```
 
 ## 4. Advanced Usage
@@ -92,7 +86,7 @@ summary) in a single file using multiple `output` blocks.
 You can parse and separate these blocks using `splitMultiOutputScript`:
 
 ```typescript
-import { evaluate, splitMultiOutputScript } from 'jsr:@denoweave/engine';
+import { evaluate, splitMultiOutputScript } from '@denoweave/engine';
 
 const multiScript = `
 %dw 2.0
@@ -128,7 +122,7 @@ string format (like CSV or XML), you can use the `serialize` function along with
 the `Format` type:
 
 ```typescript
-import { evaluate, type Format, serialize } from 'jsr:@denoweave/engine';
+import { evaluate, type Format, serialize } from '@denoweave/engine';
 
 const script = `
 %dw 2.0

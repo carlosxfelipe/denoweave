@@ -1,11 +1,14 @@
-#!/usr/bin/env -S deno run --allow-read
+#!/usr/bin/env bun
 /**
  * DenoWeave — CLI entry point
  *
  * Run with:
- *   deno run --allow-read src/cli/main.ts --help
+ *   bun run src/cli/main.ts --help
  */
 
+import { writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import process from 'node:process';
 import { detectFormat, HELP_TEXT, parseArgs, VERSION } from './args.ts';
 import { evaluate, splitMultiOutputScript } from '../evaluator/evaluator.ts';
 import { parse, serialize } from '../adapters/index.ts';
@@ -15,17 +18,17 @@ import type { Format } from '../adapters/index.ts';
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const args = parseArgs(Deno.args);
+  const args = parseArgs(Bun.argv.slice(2));
 
   // ── Help / version ─────────────────────────────────────────────────────────
   if (args.help) {
     console.log(HELP_TEXT);
-    Deno.exit(0);
+    process.exit(0);
   }
 
   if (args.version) {
     console.log(`denoweave v${VERSION}`);
-    Deno.exit(0);
+    process.exit(0);
   }
 
   // ── Resolve the DSL expression / script ───────────────────────────────────
@@ -33,7 +36,7 @@ async function main(): Promise<void> {
 
   if (!expression && args.script) {
     try {
-      expression = await Deno.readTextFile(args.script);
+      expression = await readFile(args.script, 'utf8');
     } catch (e) {
       die(`Cannot read script file "${args.script}": ${(e as Error).message}`);
     }
@@ -53,7 +56,7 @@ async function main(): Promise<void> {
     rawInput = await readStdin();
   } else {
     try {
-      rawInput = await Deno.readTextFile(args.input);
+      rawInput = await readFile(args.input, 'utf8');
     } catch (e) {
       die(`Cannot read input file "${args.input}": ${(e as Error).message}`);
     }
@@ -77,7 +80,7 @@ async function main(): Promise<void> {
   // ── Load properties file for p() ─────────────────────────────────────────
   if (args.props) {
     try {
-      const propsContent = await Deno.readTextFile(args.props);
+      const propsContent = await readFile(args.props, 'utf8');
       const ext = args.props.split('.').pop()?.toLowerCase();
       let propsMap: Record<string, string> = {};
       if (ext === 'json') {
@@ -88,7 +91,10 @@ async function main(): Promise<void> {
           const colonIdx = line.indexOf(':');
           if (colonIdx < 0 || line.trimStart().startsWith('#')) continue;
           const k = line.slice(0, colonIdx).trim();
-          const v = line.slice(colonIdx + 1).trim().replace(/^["']|["']$/g, '');
+          const v = line
+            .slice(colonIdx + 1)
+            .trim()
+            .replace(/^["']|["']$/g, '');
           if (k) propsMap[k] = v;
         }
       } else {
@@ -135,9 +141,10 @@ async function main(): Promise<void> {
     const idx = parseInt(t.slice(0, splitIdx), 10);
     if (isNaN(idx) || idx < 1) {
       die(
-        `--target index must be a positive integer, got: "${
-          t.slice(0, splitIdx)
-        }"`,
+        `--target index must be a positive integer, got: "${t.slice(
+          0,
+          splitIdx,
+        )}"`,
       );
     }
     targetMap.set(idx, t.slice(splitIdx + 1));
@@ -187,9 +194,9 @@ async function main(): Promise<void> {
           scriptOutFormat = 'yaml';
         }
       }
-      outFmt = (cliOutFmt !== 'json'
-        ? cliOutFmt
-        : scriptOutFormat ?? cliOutFmt) as Format;
+      outFmt = (
+        cliOutFmt !== 'json' ? cliOutFmt : (scriptOutFormat ?? cliOutFmt)
+      ) as Format;
     }
 
     // ── Serialize ─────────────────────────────────────────────────────────
@@ -212,15 +219,14 @@ async function main(): Promise<void> {
     const targetFile = targetMap.get(i + 1);
     if (targetFile) {
       try {
-        Deno.writeTextFileSync(targetFile, serialized);
+        writeFileSync(targetFile, serialized, 'utf8');
         console.error(`Output ${i + 1} (${outFmt}) written to: ${targetFile}`);
       } catch (e) {
-        if (e instanceof Deno.errors.PermissionDenied) {
-          die(
-            `Permission denied writing to ${targetFile}. Please run with --allow-write.`,
-          );
+        const err = e as { code?: string; message?: string };
+        if (err.code === 'EACCES') {
+          die(`Permission denied writing to ${targetFile}.`);
         }
-        die(`Failed writing to ${targetFile}: ${(e as Error).message}`);
+        die(`Failed writing to ${targetFile}: ${err.message ?? String(e)}`);
       }
     } else {
       outputs.push(serialized);
@@ -235,23 +241,12 @@ async function main(): Promise<void> {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 async function readStdin(): Promise<string> {
-  const decoder = new TextDecoder();
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of Deno.stdin.readable) {
-    chunks.push(chunk);
-  }
-  const total = new Uint8Array(chunks.reduce((a, c) => a + c.length, 0));
-  let offset = 0;
-  for (const chunk of chunks) {
-    total.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return decoder.decode(total);
+  return await Bun.stdin.text();
 }
 
 function die(message: string): never {
   console.error(`\x1b[31mError:\x1b[0m ${message}`);
-  Deno.exit(1);
+  process.exit(1);
 }
 
 // ── Entry ─────────────────────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { Parser } from '../parser/parser.ts';
 import type * as AST from '../ast/nodes.ts';
 import {
@@ -515,7 +516,8 @@ class Evaluator {
                 matched = Array.isArray(subject);
                 break;
               case 'Object':
-                matched = subject !== null &&
+                matched =
+                  subject !== null &&
                   typeof subject === 'object' &&
                   !Array.isArray(subject);
                 break;
@@ -819,9 +821,10 @@ class Evaluator {
    * Resolve a type name through the registry, following aliases to a base
    * type and collecting every constraint object along the chain.
    */
-  private resolveType(
-    name: string,
-  ): { baseType: string; constraintsChain: DWObject[] } {
+  private resolveType(name: string): {
+    baseType: string;
+    constraintsChain: DWObject[];
+  } {
     const constraintsChain: DWObject[] = [];
     const seen = new Set<string>();
     let current = name;
@@ -850,9 +853,9 @@ class Evaluator {
     const { baseType, constraintsChain } = this.resolveType(typeName);
     if (this.matchesBaseType(val, baseType) === false) {
       throw new RuntimeError(
-        `${fnName}: parameter "${paramName}" expects ${typeName}, got ${
-          this.describeType(val)
-        }`,
+        `${fnName}: parameter "${paramName}" expects ${typeName}, got ${this.describeType(
+          val,
+        )}`,
       );
     }
     for (const constraints of constraintsChain) {
@@ -918,9 +921,8 @@ class Evaluator {
           }
           break;
         case 'minLength': {
-          const len = typeof val === 'string' || Array.isArray(val)
-            ? val.length
-            : null;
+          const len =
+            typeof val === 'string' || Array.isArray(val) ? val.length : null;
           if (len !== null && len < Number(expected)) {
             throw new RuntimeError(
               `Type ${typeName}: length ${len} violates constraint minLength: ${expected}`,
@@ -929,9 +931,8 @@ class Evaluator {
           break;
         }
         case 'maxLength': {
-          const len = typeof val === 'string' || Array.isArray(val)
-            ? val.length
-            : null;
+          const len =
+            typeof val === 'string' || Array.isArray(val) ? val.length : null;
           if (len !== null && len > Number(expected)) {
             throw new RuntimeError(
               `Type ${typeName}: length ${len} violates constraint maxLength: ${expected}`,
@@ -1015,10 +1016,9 @@ class Evaluator {
     let match: RegExpExecArray | null;
     while ((match = tokenRe.exec(format)) !== null) {
       // Escape literal text between tokens
-      regexStr += format.slice(lastIdx, match.index).replace(
-        /[.*+?^${}()|[\]\\]/g,
-        '\\$&',
-      );
+      regexStr += format
+        .slice(lastIdx, match.index)
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       regexStr += '(\\d+)';
       fields.push(match[1]);
       lastIdx = match.index + match[1].length;
@@ -1028,9 +1028,7 @@ class Evaluator {
     const re = new RegExp('^' + regexStr + '$');
     const m = value.match(re);
     if (!m) {
-      throw new RuntimeError(
-        `Cannot parse "${value}" with format "${format}"`,
-      );
+      throw new RuntimeError(`Cannot parse "${value}" with format "${format}"`);
     }
 
     const parts: Record<string, string> = {};
@@ -1087,9 +1085,8 @@ export function evaluate(
   context: Record<string, Value> = {},
   options: EvaluateOptions = {},
 ): Value {
-  const ast: AST.Program = typeof source === 'string'
-    ? Parser.fromSource(source).parse()
-    : source;
+  const ast: AST.Program =
+    typeof source === 'string' ? Parser.fromSource(source).parse() : source;
 
   const globalEnv = new Environment(null, { ...STDLIB, ...context });
   const evaluator = new Evaluator();
@@ -1134,10 +1131,10 @@ export function evaluate(
         if (options.moduleResolver) {
           modSrc = options.moduleResolver(decl.moduleName);
         } else {
-          // Default resolver using Deno
+          // Default resolver using filesystem
           const path = decl.moduleName.replace(/::/g, '/') + '.dwl';
           try {
-            modSrc = Deno.readTextFileSync(path);
+            modSrc = readFileSync(path, 'utf8');
           } catch (e) {
             throw new Error(
               `Failed to resolve module ${decl.moduleName} at ${path}: ${
@@ -1287,27 +1284,24 @@ export function splitMultiOutputScript(source: string): OutputBlock[] {
   const blocks: OutputBlock[] = [];
   for (let bi = 0; bi < rawBlocks.length; bi++) {
     const current = rawBlocks[bi];
-    const nextOutputLine = bi + 1 < rawBlocks.length
-      ? rawBlocks[bi + 1].outputLine
-      : lines.length;
+    const nextOutputLine =
+      bi + 1 < rawBlocks.length ? rawBlocks[bi + 1].outputLine : lines.length;
 
     // Body lines are everything after the `---` separator up to the next block
     const bodyLines = lines.slice(current.separatorLine + 1, nextOutputLine);
     // Remove trailing empty lines from body
     while (
-      bodyLines.length > 0 && bodyLines[bodyLines.length - 1].trim() === ''
+      bodyLines.length > 0 &&
+      bodyLines[bodyLines.length - 1].trim() === ''
     ) {
       bodyLines.pop();
     }
 
     // Compose a standalone script: shared header + output directive + --- + body
     const outputDirective = lines[current.outputLine];
-    const blockSource = [
-      sharedHeader,
-      outputDirective,
-      '---',
-      ...bodyLines,
-    ].filter((l, i) => i > 0 || l.trim() !== '').join('\n');
+    const blockSource = [sharedHeader, outputDirective, '---', ...bodyLines]
+      .filter((l, i) => i > 0 || l.trim() !== '')
+      .join('\n');
 
     blocks.push({ format: current.format, source: blockSource });
   }

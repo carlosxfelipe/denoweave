@@ -34,12 +34,14 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
   }) as DWFunction,
 
   merge: ((obj1: Value, obj2: Value): Value => {
-    const a = (obj1 && typeof obj1 === 'object' && !Array.isArray(obj1))
-      ? obj1 as DWObject
-      : {};
-    const b = (obj2 && typeof obj2 === 'object' && !Array.isArray(obj2))
-      ? obj2 as DWObject
-      : {};
+    const a =
+      obj1 && typeof obj1 === 'object' && !Array.isArray(obj1)
+        ? (obj1 as DWObject)
+        : {};
+    const b =
+      obj2 && typeof obj2 === 'object' && !Array.isArray(obj2)
+        ? (obj2 as DWObject)
+        : {};
     return { ...a, ...b };
   }) as DWFunction,
 
@@ -48,8 +50,11 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
       const result = { ...a };
       for (const [k, v] of Object.entries(b)) {
         if (
-          v && typeof v === 'object' && !Array.isArray(v) &&
-          result[k] && typeof result[k] === 'object' &&
+          v &&
+          typeof v === 'object' &&
+          !Array.isArray(v) &&
+          result[k] &&
+          typeof result[k] === 'object' &&
           !Array.isArray(result[k])
         ) {
           result[k] = deep(result[k] as DWObject, v as DWObject);
@@ -59,12 +64,14 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
       }
       return result;
     }
-    const a = (obj1 && typeof obj1 === 'object' && !Array.isArray(obj1))
-      ? obj1 as DWObject
-      : {};
-    const b = (obj2 && typeof obj2 === 'object' && !Array.isArray(obj2))
-      ? obj2 as DWObject
-      : {};
+    const a =
+      obj1 && typeof obj1 === 'object' && !Array.isArray(obj1)
+        ? (obj1 as DWObject)
+        : {};
+    const b =
+      obj2 && typeof obj2 === 'object' && !Array.isArray(obj2)
+        ? (obj2 as DWObject)
+        : {};
     return deep(a, b);
   }) as DWFunction,
 
@@ -139,14 +146,12 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
         return f(current);
       }
       const key = keys[idx];
-      const isObj = current && typeof current === 'object' &&
-        !Array.isArray(current);
+      const isObj =
+        current && typeof current === 'object' && !Array.isArray(current);
 
-      const cloned =
-        (isObj ? { ...(current as Record<string, Value>) } : {}) as Record<
-          string,
-          Value
-        >;
+      const cloned = (
+        isObj ? { ...(current as Record<string, Value>) } : {}
+      ) as Record<string, Value>;
       cloned[key] = cloneAndSet(
         isObj ? (current as Record<string, Value>)[key] : undefined,
         keys,

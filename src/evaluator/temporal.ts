@@ -1,7 +1,7 @@
 /**
- * Typed access to Deno's native Temporal API.
+ * Typed access to Bun's native Temporal API.
  *
- * Temporal is a TC39 Stage 3 proposal available as a native global in Deno.
+ * Temporal is a TC39 Stage 3 proposal available as a native global in Bun.
  * This module centralises access behind a well-typed interface so the rest of
  * the codebase never touches `globalThis` directly and never needs @ts-ignore.
  */
@@ -45,11 +45,7 @@ export interface Instant {
 }
 
 export type TemporalValue =
-  | PlainDate
-  | PlainDateTime
-  | PlainTime
-  | Duration
-  | Instant;
+  PlainDate | PlainDateTime | PlainTime | Duration | Instant;
 
 // ── Internal typed reference to the global ───────────────────────────────────
 
@@ -72,8 +68,9 @@ function getAPI(): TemporalNamespace {
 
 export const temporal = {
   isAvailable(): boolean {
-    return typeof (globalThis as Record<string, unknown>)['Temporal'] !==
-      'undefined';
+    return (
+      typeof (globalThis as Record<string, unknown>)['Temporal'] !== 'undefined'
+    );
   },
 
   plainDateFrom(value: string): PlainDate {
@@ -110,7 +107,6 @@ export const temporal = {
 
   isDuration(value: unknown): value is Duration {
     if (!this.isAvailable()) return false;
-    return value instanceof
-      (getAPI().Duration as unknown as new () => object);
+    return value instanceof (getAPI().Duration as unknown as new () => object);
   },
 } as const;

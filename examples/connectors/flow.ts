@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { evaluate } from '../../src/evaluator/evaluator.ts';
 
 // ============================================================================
@@ -26,7 +27,7 @@ async function main() {
     // Step 2: The "Transform Message" component (DenoWeave) steps in
     console.log('⚙️  [DataWeave] Processing transformation rules...');
     const scriptPath = new URL('./transform.dwl', import.meta.url);
-    const script = Deno.readTextFileSync(scriptPath);
+    const script = readFileSync(scriptPath, 'utf8');
 
     // Inject the payload from the connector directly into the engine
     const result = evaluate(script, {

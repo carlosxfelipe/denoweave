@@ -1,9 +1,11 @@
 /**
  * DenoWeave Playground — HTTP Backend
  *
- * Run: deno run --allow-net --allow-read playground/server.ts
+ * Run: bun run playground/server.ts
  */
 
+import { readFileSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import {
   evaluate,
   splitMultiOutputScript,
@@ -87,9 +89,12 @@ async function handleEvaluate(req: Request): Promise<Response> {
   } = body;
 
   if (typeof code !== 'string' || code.trim() === '') {
-    return json({
-      error: 'Field "code" is required and must be a non-empty string',
-    }, 400);
+    return json(
+      {
+        error: 'Field "code" is required and must be a non-empty string',
+      },
+      400,
+    );
   }
 
   // ── Parse payload ────────────────────────────────────────────────────────────
@@ -107,18 +112,24 @@ async function handleEvaluate(req: Request): Promise<Response> {
         }
         payloadValue = await parseXLSX(bytes);
       } catch (e) {
-        return json({
-          error: `Failed to parse XLSX payload: ${(e as Error).message}`,
-        }, 400);
+        return json(
+          {
+            error: `Failed to parse XLSX payload: ${(e as Error).message}`,
+          },
+          400,
+        );
       }
     }
   } else if (payloadText.trim() !== 'null' && payloadText.trim() !== '') {
     try {
       payloadValue = parse(payloadText, fmt as Format);
     } catch (e) {
-      return json({
-        error: `Failed to parse payload as ${fmt}: ${(e as Error).message}`,
-      }, 400);
+      return json(
+        {
+          error: `Failed to parse payload as ${fmt}: ${(e as Error).message}`,
+        },
+        400,
+      );
     }
   }
 
@@ -131,7 +142,7 @@ async function handleEvaluate(req: Request): Promise<Response> {
     const pathsToTry = [relPath, `examples/modules/${relPath}`];
     for (const p of pathsToTry) {
       try {
-        return Deno.readTextFileSync(p);
+        return readFileSync(p, 'utf8');
       } catch {
         // ignore
       }
@@ -149,9 +160,13 @@ async function handleEvaluate(req: Request): Promise<Response> {
       const evaluatePromise = new Promise<Value>((resolve, reject) => {
         try {
           resolve(
-            evaluate(block.source, { payload: payloadValue }, {
-              moduleResolver,
-            }),
+            evaluate(
+              block.source,
+              { payload: payloadValue },
+              {
+                moduleResolver,
+              },
+            ),
           );
         } catch (e) {
           reject(e);
@@ -162,7 +177,7 @@ async function handleEvaluate(req: Request): Promise<Response> {
         setTimeout(
           () => reject(new Error('Execution timed out (5s limit)')),
           TIMEOUT_MS,
-        )
+        ),
       );
 
       result = await Promise.race([evaluatePromise, timeout]);
@@ -180,9 +195,12 @@ async function handleEvaluate(req: Request): Promise<Response> {
         const base64 = btoa(String.fromCharCode(...xlsxBytes));
         return json({ result: base64, format: 'xlsx', binary: true });
       } catch (err) {
-        return json({
-          error: `Failed to serialize as XLSX: ${(err as Error).message}`,
-        }, 422);
+        return json(
+          {
+            error: `Failed to serialize as XLSX: ${(err as Error).message}`,
+          },
+          422,
+        );
       }
     }
 
@@ -220,9 +238,12 @@ async function handleFormat(req: Request): Promise<Response> {
   const { code = '' } = body;
 
   if (typeof code !== 'string') {
-    return json({
-      error: 'Field "code" is required and must be a string',
-    }, 400);
+    return json(
+      {
+        error: 'Field "code" is required and must be a string',
+      },
+      400,
+    );
   }
 
   try {
@@ -253,7 +274,7 @@ async function handleStatic(req: Request): Promise<Response> {
   const filePath = new URL('.' + pathname, PLAYGROUND_DIR);
 
   try {
-    const content = await Deno.readFile(filePath);
+    const content = await readFile(filePath);
     const ext = pathname.split('.').pop() ?? '';
     const mimeTypes: Record<string, string> = {
       html: 'text/html; charset=utf-8',
@@ -262,7 +283,7 @@ async function handleStatic(req: Request): Promise<Response> {
       json: 'application/json',
       svg: 'image/svg+xml',
     };
-    return new Response(content, {
+    return new Response(new Uint8Array(content), {
       headers: {
         'Content-Type': mimeTypes[ext] ?? 'application/octet-stream',
         ...corsHeaders(),
@@ -290,8 +311,8 @@ async function handleExamples(_req: Request): Promise<Response> {
       'xlsx-to-json', // binary input — requires a real .xlsx file
     ];
 
-    for await (const entry of Deno.readDir(examplesDir)) {
-      if (entry.isDirectory && !ignoreList.includes(entry.name)) {
+    for (const entry of await readdir(examplesDir, { withFileTypes: true })) {
+      if (entry.isDirectory() && !ignoreList.includes(entry.name)) {
         const examplePath = new URL(`${entry.name}/`, examplesDir);
         let script = '';
         let payload = 'null';
@@ -299,12 +320,13 @@ async function handleExamples(_req: Request): Promise<Response> {
 
         // Load script (transform.dwl preferred, main.dwl as fallback)
         try {
-          script = await Deno.readTextFile(
+          script = await readFile(
             new URL('transform.dwl', examplePath),
+            'utf8',
           );
         } catch {
           try {
-            script = await Deno.readTextFile(new URL('main.dwl', examplePath));
+            script = await readFile(new URL('main.dwl', examplePath), 'utf8');
           } catch {
             continue; // skip if no script found
           }
@@ -324,9 +346,7 @@ async function handleExamples(_req: Request): Promise<Response> {
 
         for (const [filename, fmt] of inputCandidates) {
           try {
-            payload = await Deno.readTextFile(
-              new URL(filename, examplePath),
-            );
+            payload = await readFile(new URL(filename, examplePath), 'utf8');
             payloadFormat = fmt;
             break;
           } catch {
@@ -345,32 +365,32 @@ async function handleExamples(_req: Request): Promise<Response> {
 
 // ── Main router ────────────────────────────────────────────────────────────────
 
-Deno.serve({
+const server = Bun.serve({
   port: PORT,
-  onListen: ({ port }) => {
-    console.log(
-      `\n🦕 DenoWeave Playground running at http://localhost:${port}\n`,
-    );
+  async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+
+    // CORS preflight
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    if (url.pathname === '/evaluate' && req.method === 'POST') {
+      return await handleEvaluate(req);
+    }
+
+    if (url.pathname === '/format' && req.method === 'POST') {
+      return await handleFormat(req);
+    }
+
+    if (url.pathname === '/examples' && req.method === 'GET') {
+      return await handleExamples(req);
+    }
+
+    return await handleStatic(req);
   },
-}, async (req: Request): Promise<Response> => {
-  const url = new URL(req.url);
-
-  // CORS preflight
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders() });
-  }
-
-  if (url.pathname === '/evaluate' && req.method === 'POST') {
-    return await handleEvaluate(req);
-  }
-
-  if (url.pathname === '/format' && req.method === 'POST') {
-    return await handleFormat(req);
-  }
-
-  if (url.pathname === '/examples' && req.method === 'GET') {
-    return await handleExamples(req);
-  }
-
-  return await handleStatic(req);
 });
+
+console.log(
+  `\n⚡ DenoWeave Playground running at http://localhost:${server.port}\n`,
+);

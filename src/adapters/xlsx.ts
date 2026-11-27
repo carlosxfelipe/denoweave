@@ -30,7 +30,7 @@ const XMLNS_WORKBOOK_REL =
 const XMLNS_SHARED_STRINGS =
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings';
 
-// ── Minimal XML text extractor (no DOM parser needed in Deno) ──────────────────
+// ── Minimal XML text extractor (no DOM parser needed in Bun) ──────────────────
 
 /** Extract all text content between <tag ...> ... </tag> occurrences. */
 function extractTags(xml: string, tag: string): string[] {
@@ -307,7 +307,7 @@ export function toXLSX(value: Value): Promise<Uint8Array> {
       // String
       const idx = internString(String(cell));
       return { ref, type: 's', value: String(idx) };
-    })
+    }),
   );
 
   // ── Generate XML files ─────────────────────────────────────────────────────
@@ -361,8 +361,7 @@ export function toXLSX(value: Value): Promise<Uint8Array> {
   const ssEntries = sharedStrings
     .map((s) => `  <si><t>${encodeEntities(s)}</t></si>`)
     .join('\n');
-  const sharedStringsXml =
-    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  const sharedStringsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <sst xmlns="${XMLNS_MAIN}" count="${sharedStrings.length}" uniqueCount="${sharedStrings.length}">
 ${ssEntries}
 </sst>`;
@@ -374,9 +373,9 @@ ${ssEntries}
         .filter((c) => c.value !== '')
         .map((c) => {
           const tAttr = c.type !== 'n' ? ` t="${c.type}"` : '';
-          return `      <c r="${c.ref}"${tAttr}><v>${
-            encodeEntities(c.value)
-          }</v></c>`;
+          return `      <c r="${c.ref}"${tAttr}><v>${encodeEntities(
+            c.value,
+          )}</v></c>`;
         })
         .join('\n');
       return cells ? `    <row r="${rowIdx + 1}">\n${cells}\n    </row>` : null;

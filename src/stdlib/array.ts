@@ -119,13 +119,11 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
     return a[a.length - 1] ?? null;
   }) as DWFunction,
 
-  take:
-    ((arr: Value, n: Value): Value =>
-      asArray('take', arr).slice(0, Number(n))) as DWFunction,
+  take: ((arr: Value, n: Value): Value =>
+    asArray('take', arr).slice(0, Number(n))) as DWFunction,
 
-  drop:
-    ((arr: Value, n: Value): Value =>
-      asArray('drop', arr).slice(Number(n))) as DWFunction,
+  drop: ((arr: Value, n: Value): Value =>
+    asArray('drop', arr).slice(Number(n))) as DWFunction,
 
   chunk: ((arr: Value, size: Value): Value => {
     const a = asArray('chunk', arr);
@@ -135,15 +133,13 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
     return result;
   }) as DWFunction,
 
-  reverse:
-    ((arr: Value): Value =>
-      [...asArray('reverse', arr)].reverse()) as DWFunction,
+  reverse: ((arr: Value): Value =>
+    [...asArray('reverse', arr)].reverse()) as DWFunction,
 
-  flatten:
-    ((arr: Value): Value =>
-      Array.isArray(arr)
-        ? ((arr as Value[]).flat() as Value[])
-        : arr) as DWFunction,
+  flatten: ((arr: Value): Value =>
+    Array.isArray(arr)
+      ? ((arr as Value[]).flat() as Value[])
+      : arr) as DWFunction,
 
   zip: ((a: Value, b: Value): Value => {
     const arr1 = asArray('zip', a);
@@ -226,7 +222,7 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
     if (a.length === 0) return null;
     const f = asFunc('maxBy', fn);
     return a.reduce((best, item) =>
-      (f(item) as number) > (f(best) as number) ? item : best
+      (f(item) as number) > (f(best) as number) ? item : best,
     );
   }) as DWFunction,
 
@@ -235,7 +231,7 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
     if (a.length === 0) return null;
     const f = asFunc('minBy', fn);
     return a.reduce((best, item) =>
-      (f(item) as number) < (f(best) as number) ? item : best
+      (f(item) as number) < (f(best) as number) ? item : best,
     );
   }) as DWFunction,
 

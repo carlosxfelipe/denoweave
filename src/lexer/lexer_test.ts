@@ -1,4 +1,4 @@
-import { assertEquals } from '@std/assert';
+import { assertEquals, test } from '../test_utils.ts';
 import { Lexer } from './lexer.ts';
 import { TokenType } from './token.ts';
 
@@ -14,116 +14,116 @@ function values(src: string): string[] {
 
 // ── Literals ─────────────────────────────────────────────────────────────────
 
-Deno.test('Lexer: integer number', () => {
+test('Lexer: integer number', () => {
   assertEquals(types('42'), [TokenType.NUMBER, TokenType.EOF]);
   assertEquals(values('42'), ['42', '']);
 });
 
-Deno.test('Lexer: float number', () => {
+test('Lexer: float number', () => {
   assertEquals(types('3.14'), [TokenType.NUMBER, TokenType.EOF]);
   assertEquals(values('3.14'), ['3.14', '']);
 });
 
-Deno.test('Lexer: double-quoted string', () => {
+test('Lexer: double-quoted string', () => {
   const toks = new Lexer('"hello world"').tokenize();
   assertEquals(toks[0].type, TokenType.STRING);
   assertEquals(toks[0].value, 'hello world');
 });
 
-Deno.test('Lexer: single-quoted string', () => {
+test('Lexer: single-quoted string', () => {
   const toks = new Lexer("'hello'").tokenize();
   assertEquals(toks[0].type, TokenType.STRING);
   assertEquals(toks[0].value, 'hello');
 });
 
-Deno.test('Lexer: escape sequences in string', () => {
+test('Lexer: escape sequences in string', () => {
   const toks = new Lexer('"line1\\nline2"').tokenize();
   assertEquals(toks[0].value, 'line1\nline2');
 });
 
-Deno.test('Lexer: boolean true', () => {
+test('Lexer: boolean true', () => {
   assertEquals(types('true'), [TokenType.BOOLEAN, TokenType.EOF]);
   assertEquals(values('true'), ['true', '']);
 });
 
-Deno.test('Lexer: boolean false', () => {
+test('Lexer: boolean false', () => {
   assertEquals(types('false'), [TokenType.BOOLEAN, TokenType.EOF]);
 });
 
-Deno.test('Lexer: null', () => {
+test('Lexer: null', () => {
   assertEquals(types('null'), [TokenType.NULL, TokenType.EOF]);
 });
 
 // ── Identifiers & Keywords ───────────────────────────────────────────────────
 
-Deno.test('Lexer: identifier', () => {
+test('Lexer: identifier', () => {
   assertEquals(types('payload'), [TokenType.IDENT, TokenType.EOF]);
   assertEquals(values('payload'), ['payload', '']);
 });
 
-Deno.test('Lexer: keyword map', () => {
+test('Lexer: keyword map', () => {
   assertEquals(types('map'), [TokenType.MAP, TokenType.EOF]);
 });
 
-Deno.test('Lexer: keyword filter', () => {
+test('Lexer: keyword filter', () => {
   assertEquals(types('filter'), [TokenType.FILTER, TokenType.EOF]);
 });
 
-Deno.test('Lexer: keyword reduce', () => {
+test('Lexer: keyword reduce', () => {
   assertEquals(types('reduce'), [TokenType.REDUCE, TokenType.EOF]);
 });
 
-Deno.test('Lexer: keyword where', () => {
+test('Lexer: keyword where', () => {
   assertEquals(types('where'), [TokenType.WHERE, TokenType.EOF]);
 });
 
 // ── Operators ────────────────────────────────────────────────────────────────
 
-Deno.test('Lexer: dot operator', () => {
+test('Lexer: dot operator', () => {
   assertEquals(types('.'), [TokenType.DOT, TokenType.EOF]);
 });
 
-Deno.test('Lexer: double dot (descendant)', () => {
+test('Lexer: double dot (descendant)', () => {
   assertEquals(types('..'), [TokenType.DOTDOT, TokenType.EOF]);
 });
 
-Deno.test('Lexer: arrow ->', () => {
+test('Lexer: arrow ->', () => {
   assertEquals(types('->'), [TokenType.ARROW, TokenType.EOF]);
 });
 
-Deno.test('Lexer: fat arrow =>', () => {
+test('Lexer: fat arrow =>', () => {
   assertEquals(types('=>'), [TokenType.FAT_ARROW, TokenType.EOF]);
 });
 
-Deno.test('Lexer: equality ==', () => {
+test('Lexer: equality ==', () => {
   assertEquals(types('=='), [TokenType.EQ, TokenType.EOF]);
 });
 
-Deno.test('Lexer: inequality !=', () => {
+test('Lexer: inequality !=', () => {
   assertEquals(types('!='), [TokenType.NEQ, TokenType.EOF]);
 });
 
-Deno.test('Lexer: less than <', () => {
+test('Lexer: less than <', () => {
   assertEquals(types('<'), [TokenType.LT, TokenType.EOF]);
 });
 
-Deno.test('Lexer: less than or equal <=', () => {
+test('Lexer: less than or equal <=', () => {
   assertEquals(types('<='), [TokenType.LTE, TokenType.EOF]);
 });
 
-Deno.test('Lexer: greater than >', () => {
+test('Lexer: greater than >', () => {
   assertEquals(types('>'), [TokenType.GT, TokenType.EOF]);
 });
 
-Deno.test('Lexer: greater than or equal >=', () => {
+test('Lexer: greater than or equal >=', () => {
   assertEquals(types('>='), [TokenType.GTE, TokenType.EOF]);
 });
 
-Deno.test('Lexer: pipe operator |>', () => {
+test('Lexer: pipe operator |>', () => {
   assertEquals(types('|>'), [TokenType.PIPE, TokenType.EOF]);
 });
 
-Deno.test('Lexer: arithmetic operators', () => {
+test('Lexer: arithmetic operators', () => {
   assertEquals(types('+ - * /'), [
     TokenType.PLUS,
     TokenType.MINUS,
@@ -135,7 +135,7 @@ Deno.test('Lexer: arithmetic operators', () => {
 
 // ── Punctuation ──────────────────────────────────────────────────────────────
 
-Deno.test('Lexer: punctuation ( ) { } [ ] , : ;', () => {
+test('Lexer: punctuation ( ) { } [ ] , : ;', () => {
   assertEquals(types('(){}[],: ;'), [
     TokenType.LPAREN,
     TokenType.RPAREN,
@@ -152,20 +152,20 @@ Deno.test('Lexer: punctuation ( ) { } [ ] , : ;', () => {
 
 // ── Comments ─────────────────────────────────────────────────────────────────
 
-Deno.test('Lexer: single-line comment is ignored', () => {
+test('Lexer: single-line comment is ignored', () => {
   assertEquals(types('// this is a comment\n42'), [
     TokenType.NUMBER,
     TokenType.EOF,
   ]);
 });
 
-Deno.test('Lexer: multi-line comment is ignored', () => {
+test('Lexer: multi-line comment is ignored', () => {
   assertEquals(types('/* hello */ 42'), [TokenType.NUMBER, TokenType.EOF]);
 });
 
 // ── Line / Column tracking ───────────────────────────────────────────────────
 
-Deno.test('Lexer: tracks line and column', () => {
+test('Lexer: tracks line and column', () => {
   const toks = new Lexer('hello\nworld').tokenize();
   assertEquals(toks[0].line, 1);
   assertEquals(toks[0].column, 1);
@@ -175,7 +175,7 @@ Deno.test('Lexer: tracks line and column', () => {
 
 // ── Integration: DataWeave expression ───────────────────────────────────────
 
-Deno.test('Lexer: payload.users map ((u) -> u.name)', () => {
+test('Lexer: payload.users map ((u) -> u.name)', () => {
   const src = 'payload.users map ((u) -> u.name)';
   const toks = new Lexer(src).tokenize();
   const expectedTypes = [
@@ -194,10 +194,13 @@ Deno.test('Lexer: payload.users map ((u) -> u.name)', () => {
     TokenType.RPAREN, // )
     TokenType.EOF,
   ];
-  assertEquals(toks.map((t) => t.type), expectedTypes);
+  assertEquals(
+    toks.map((t) => t.type),
+    expectedTypes,
+  );
 });
 
-Deno.test('Lexer: object expression { name: upper(u.name), active: u.enabled }', () => {
+test('Lexer: object expression { name: upper(u.name), active: u.enabled }', () => {
   const src = '{ name: upper(u.name), active: u.enabled }';
   const toks = new Lexer(src).tokenize();
   assertEquals(toks[0].type, TokenType.LBRACE);
@@ -206,7 +209,7 @@ Deno.test('Lexer: object expression { name: upper(u.name), active: u.enabled }',
   assertEquals(toks[2].type, TokenType.COLON);
 });
 
-Deno.test('Lexer: number does not consume .. operator', () => {
+test('Lexer: number does not consume .. operator', () => {
   // "1..10" should tokenize as NUMBER("1"), DOTDOT, NUMBER("10")
   const toks = new Lexer('1..10').tokenize();
   assertEquals(toks[0].type, TokenType.NUMBER);
@@ -216,7 +219,7 @@ Deno.test('Lexer: number does not consume .. operator', () => {
   assertEquals(toks[2].value, '10');
 });
 
-Deno.test('Lexer: new tokens %, ---, default, as, var, fun, type, $, $$', () => {
+test('Lexer: new tokens %, ---, default, as, var, fun, type, $, $$', () => {
   const src = '% --- default as var fun type $ $$';
   assertEquals(types(src), [
     TokenType.PERCENT,
@@ -232,7 +235,7 @@ Deno.test('Lexer: new tokens %, ---, default, as, var, fun, type, $, $$', () => 
   ]);
 });
 
-Deno.test('Lexer: temporal literals', () => {
+test('Lexer: temporal literals', () => {
   const tokens = new Lexer('|2024-01-15| |P1Y2M| |-P1D|').tokenize();
   assertEquals(tokens[0].type, TokenType.DATE_LITERAL);
   assertEquals(tokens[0].value, '2024-01-15');

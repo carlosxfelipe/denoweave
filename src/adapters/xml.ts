@@ -63,9 +63,10 @@ class XmlParser {
     };
   }
 
-  private readContent(
-    _parentTag: string,
-  ): { text: string; children: XmlElement[] } {
+  private readContent(_parentTag: string): {
+    text: string;
+    children: XmlElement[];
+  } {
     let text = '';
     const children: XmlElement[] = [];
 
@@ -96,7 +97,8 @@ class XmlParser {
     const attrs: Record<string, string> = {};
     this.skipWhitespace();
     while (
-      this.pos < this.src.length && this.src[this.pos] !== '>' &&
+      this.pos < this.src.length &&
+      this.src[this.pos] !== '>' &&
       this.src[this.pos] !== '/'
     ) {
       const name = this.readName();
@@ -156,8 +158,9 @@ export function toXML(value: Value, indent: number = 2): string {
   }
   if (Array.isArray(value)) {
     const lines = (value as Value[]).map((v, i) =>
-      toXML(v, indent).replace('<root>', `<item index="${i}">`)
-        .replace('</root>', '</item>')
+      toXML(v, indent)
+        .replace('<root>', `<item index="${i}">`)
+        .replace('</root>', '</item>'),
     );
     return `<items>\n${lines.join('\n')}\n</items>`;
   }
@@ -198,22 +201,26 @@ function serializePlain(
   indent: number,
 ): string {
   const pad = ' '.repeat(depth * indent);
-  const inner = Object.entries(obj).map(([k, v]) => {
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
-      return serializePlain(k, v as DWObject, depth + 1, indent);
-    }
-    if (Array.isArray(v)) {
-      return (v as Value[]).map((item, i) =>
-        typeof item === 'object' && !Array.isArray(item) && item !== null
-          ? serializePlain(k, item as DWObject, depth + 1, indent)
-          : `${' '.repeat((depth + 1) * indent)}<${k} index="${i}">${
-            escapeXml(String(item))
-          }</${k}>`
-      ).join('\n');
-    }
-    const childPad = ' '.repeat((depth + 1) * indent);
-    return `${childPad}<${k}>${escapeXml(String(v ?? ''))}</${k}>`;
-  }).join('\n');
+  const inner = Object.entries(obj)
+    .map(([k, v]) => {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        return serializePlain(k, v as DWObject, depth + 1, indent);
+      }
+      if (Array.isArray(v)) {
+        return (v as Value[])
+          .map((item, i) =>
+            typeof item === 'object' && !Array.isArray(item) && item !== null
+              ? serializePlain(k, item as DWObject, depth + 1, indent)
+              : `${' '.repeat((depth + 1) * indent)}<${k} index="${i}">${escapeXml(
+                  String(item),
+                )}</${k}>`,
+          )
+          .join('\n');
+      }
+      const childPad = ' '.repeat((depth + 1) * indent);
+      return `${childPad}<${k}>${escapeXml(String(v ?? ''))}</${k}>`;
+    })
+    .join('\n');
   return `${pad}<${tag}>\n${inner}\n${pad}</${tag}>`;
 }
 

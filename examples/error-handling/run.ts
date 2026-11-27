@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 
 // ── Error Handling Example ────────────────────────────────────────────────────
@@ -12,14 +13,14 @@ import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 //   { status: "ERROR", id: N, reason: "..." }   → record failed gracefully
 //
 // Run with:
-//   deno run --allow-read examples/error-handling/run.ts
+//   bun run examples/error-handling/run.ts
 
 try {
   const scriptPath = new URL('./transform.dwl', import.meta.url);
   const payloadPath = new URL('./input.json', import.meta.url);
 
-  const script = Deno.readTextFileSync(scriptPath);
-  const payload = JSON.parse(Deno.readTextFileSync(payloadPath));
+  const script = readFileSync(scriptPath, 'utf8');
+  const payload = JSON.parse(readFileSync(payloadPath, 'utf8'));
 
   console.log('⚙️  Processing batch with intentionally malformed records...\n');
 

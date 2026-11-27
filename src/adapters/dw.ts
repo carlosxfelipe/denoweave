@@ -124,6 +124,7 @@ function isTemporalString(s: string): boolean {
   if (
     /^P(\d+Y)?(\d+M)?(\d+W)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$/.test(s) &&
     s.length > 1
-  ) return true;
+  )
+    return true;
   return false;
 }

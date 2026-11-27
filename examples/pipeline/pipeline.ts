@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { evaluate } from '../../src/evaluator/evaluator.ts';
 
 type Step =
@@ -45,7 +46,7 @@ export class Pipeline {
 
         // Resolve script path relative to this file
         const scriptUrl = new URL(step.scriptPath, import.meta.url);
-        const script = Deno.readTextFileSync(scriptUrl);
+        const script = readFileSync(scriptUrl, 'utf8');
 
         currentPayload = evaluate(script, {
           payload:

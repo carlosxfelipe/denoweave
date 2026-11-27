@@ -6,7 +6,7 @@ engine.
 
 Here, we simulate an integration flow (ETL):
 
-1. **Extract:** An "HTTP Connector" performs a native `fetch` in Deno to
+1. **Extract:** An "HTTP Connector" performs a native `fetch` in Bun to
    retrieve data from a public API.
 2. **Transform:** DenoWeave receives this raw data and converts it into a
    simplified contacts model using `transform.dwl`.
@@ -15,9 +15,8 @@ Here, we simulate an integration flow (ETL):
 
 ## How to run
 
-Simply execute the `flow.ts` file granting network permission (to access the
-external API) and read permission (to read the `.dwl` file):
+Simply execute the `flow.ts` file with Bun:
 
 ```bash
-deno run --allow-net --allow-read flow.ts
+bun run flow.ts
 ```

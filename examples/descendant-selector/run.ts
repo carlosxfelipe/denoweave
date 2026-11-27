@@ -1,10 +1,13 @@
+import { readFile } from 'node:fs/promises';
 import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 
-const inputJson = await Deno.readTextFile(
+const inputJson = await readFile(
   new URL('./input.json', import.meta.url),
+  'utf8',
 );
-const transformDwl = await Deno.readTextFile(
+const transformDwl = await readFile(
   new URL('./transform.dwl', import.meta.url),
+  'utf8',
 );
 
 try {

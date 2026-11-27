@@ -21,7 +21,5 @@ export function toNDJSON(value: Value): string {
     // Wrap non-arrays in a single line
     return JSON.stringify(value);
   }
-  return (value as Value[])
-    .map((item) => JSON.stringify(item))
-    .join('\n');
+  return (value as Value[]).map((item) => JSON.stringify(item)).join('\n');
 }

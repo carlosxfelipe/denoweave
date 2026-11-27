@@ -1,22 +1,23 @@
-#!/usr/bin/env -S deno run --allow-read --allow-write
+#!/usr/bin/env bun
 /**
  * DenoWeave DWL Formatter CLI
  *
  * Usage:
- *   deno task fmt:dwl               # formats all *.dwl files in the project
- *   deno task fmt:dwl --check       # exits with code 1 if any file would change
- *   deno task fmt:dwl path/to/file  # formats a specific file
+ *   bun run fmt:dwl               # formats all *.dwl files in the project
+ *   bun run fmt:dwl:check         # exits with code 1 if any file would change
+ *   bun run fmt:dwl path/to/file  # formats a specific file
  */
 
+import { readFile, writeFile } from 'node:fs/promises';
+import process from 'node:process';
 import { format } from '@denoweave/formatter/fmt.ts';
-import { walk } from 'jsr:@std/fs@^1.0.0/walk';
 
-const args = Deno.args;
+const args = Bun.argv.slice(2);
 const checkMode = args.includes('--check');
 const explicitFiles = args.filter((a) => !a.startsWith('--'));
 
 async function processFile(path: string): Promise<boolean> {
-  const original = await Deno.readTextFile(path);
+  const original = await readFile(path, 'utf8');
   const formatted = format(original);
 
   if (original === formatted) return false; // no change
@@ -26,7 +27,7 @@ async function processFile(path: string): Promise<boolean> {
     return true;
   }
 
-  await Deno.writeTextFile(path, formatted);
+  await writeFile(path, formatted, 'utf8');
   console.log(`Formatted: ${path}`);
   return true;
 }
@@ -40,22 +41,17 @@ if (explicitFiles.length > 0) {
     if (await processFile(file)) changed++;
   }
 } else {
-  for await (
-    const entry of walk('.', {
-      exts: ['dwl'],
-      skip: [/node_modules/, /\.git/],
-    })
-  ) {
-    if (entry.isFile) {
-      total++;
-      if (await processFile(entry.path)) changed++;
-    }
+  const glob = new Bun.Glob('**/*.dwl');
+  for await (const file of glob.scan('.')) {
+    if (file.includes('node_modules/') || file.startsWith('.git/')) continue;
+    total++;
+    if (await processFile(file)) changed++;
   }
 }
 
 if (checkMode && changed > 0) {
   console.error(`\n${changed} file(s) would be reformatted.`);
-  Deno.exit(1);
+  process.exit(1);
 }
 
 console.log(

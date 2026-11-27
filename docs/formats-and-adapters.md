@@ -1,7 +1,7 @@
 # Formats and Adapters
 
 DenoWeave supports a wide array of data formats out-of-the-box. All adapters are
-implemented in pure TypeScript/Deno with **zero npm dependencies**, keeping the
+implemented in pure TypeScript / Bun with **zero npm dependencies**, keeping the
 core engine lightweight and fast.
 
 ## Supported Formats
@@ -11,7 +11,7 @@ core engine lightweight and fast.
 | **JSON**       | `application/json`                                                  | The default format for input and output.                                              |
 | **CSV**        | `application/csv`                                                   | RFC 4180 compliant. Supports configurable delimiter and quoting.                      |
 | **XML**        | `application/xml`                                                   | Hand-written recursive-descent parser for XML data.                                   |
-| **YAML**       | `application/yaml`                                                  | Supported via Deno's standard library `@std/yaml`.                                    |
+| **YAML**       | `application/yaml`                                                  | Supported natively via Bun's built-in `Bun.YAML`.                                     |
 | **NDJSON**     | `application/ndjson`                                                | Newline Delimited JSON. Excellent for logs (one JSON value per line).                 |
 | **TEXT**       | `text/plain`                                                        | Raw string pass-through for unstructured text processing.                             |
 | **URLENCODED** | `application/x-www-form-urlencoded`                                 | Parses standard form data via native `URLSearchParams`.                               |
@@ -39,7 +39,7 @@ import {
   type Format,
   serialize,
   splitMultiOutputScript,
-} from 'jsr:@denoweave/engine';
+} from '@denoweave/engine';
 
 const multiScript = `
 %dw 2.0

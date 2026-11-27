@@ -1,31 +1,30 @@
 # DenoWeave
 
-[![JSR](https://jsr.io/badges/@denoweave/engine)](https://jsr.io/@denoweave/engine)
+[![Bun](https://img.shields.io/badge/Bun-1.4.5-f9f1e1?logo=bun&logoColor=000)](https://bun.sh/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
+[![CI](https://github.com/carlosxfelipe/denoweave/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosxfelipe/denoweave/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-360%20passing-brightgreen)](#tests)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-blue)](#supported-formats)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-> Independent implementation of a DataWeave-compatible runtime for Deno, written
-> from scratch in TypeScript.
+> Independent implementation of a DataWeave-compatible runtime for **Bun**,
+> written from scratch in TypeScript.
 
-🎮 [Try the Live Playground!](https://denoweave.carlosxfelipe.deno.net/)
+> [!NOTE]
+> **Runtime Shift — From Deno to Bun:** Although the project retains the name
+> **DenoWeave**, the target runtime has been migrated from **Deno** to **Bun**
+> due to uncertainties surrounding the future of the Deno project following its
+> sale to Cloudflare. All commands, tests, tooling, and native runtime adapters
+> (such as `Bun.YAML`, `Bun.serve`, `Bun.Glob`, and `bun build --compile`) now
+> target **Bun** exclusively.
 
 ---
 
 ## Requirements
 
-- [Deno](https://deno.land/) installed on your system.
-- [Deno extension](https://marketplace.visualstudio.com/items?itemName=denoland.vscode-deno)
-  for VS Code (recommended).
-
-### VS Code Setup
-
-If you use VS Code and have the **Prettier** extension installed, it may
-conflict with Deno's formatter. To use Deno's formatter automatically on save,
-add the following to your `.vscode/settings.json`:
-
-```json
-"[typescript]": {
-  "editor.defaultFormatter": "denoland.vscode-deno"
-}
-```
+- [Bun](https://bun.sh/) (v1.4.5 or newer) installed on your system.
+- [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=oven.bun-vscode)
+  (optional, for debugging in VS Code).
 
 ---
 
@@ -36,12 +35,10 @@ add the following to your `.vscode/settings.json`:
 DenoWeave includes a built-in interactive web playground that lets you write
 transformations, edit payloads, and see the results live in your browser.
 
-You can try it online at
-[denoweave.carlosxfelipe.deno.net](https://denoweave.carlosxfelipe.deno.net/),
-or run it locally:
+Run it locally:
 
 ```bash
-deno task playground
+bun run playground
 ```
 
 This will start a local server at `http://localhost:8787/`. The playground
@@ -52,11 +49,11 @@ examples to help you get started.
 
 ### Command Line Usage
 
-No install needed — run directly from the source:
+No install step needed — run directly from the source with Bun:
 
 ```bash
 echo '[{"name":"alice","active":true},{"name":"bob","active":false}]' | \
-  deno run --allow-read src/cli/main.ts \
+  bun run src/cli/main.ts \
   --expr 'payload filter ($.active) map ((u) -> { name: upper(u.name) })'
 ```
 
@@ -69,12 +66,12 @@ Output:
 Or use a `.dwl` script file:
 
 ```bash
-deno run --allow-read src/cli/main.ts \
+bun run src/cli/main.ts \
   --script transform.dwl \
   --input data.json
 ```
 
-Or use as a library in your Deno project:
+Or use as a library in your Bun / TypeScript project:
 
 ```ts
 import { evaluate } from './src/mod.ts';
@@ -93,83 +90,83 @@ them from the project root:
 
 - **JSON Transformation:** Load and transform a static file.
   ```bash
-  deno run --allow-read examples/json-to-json/run.ts
+  bun run examples/json-to-json/run.ts
   ```
 - **JSON to DataWeave Literal (`application/dw`):** Serialize data into native
   DataWeave notation, useful for generating static configurations.
   ```bash
-  deno run --allow-read examples/json-to-dw/run.ts
+  bun run examples/json-to-dw/run.ts
   ```
 - **Deep Descendant Selector (`..`):** Traverse deeply nested JSON to find
   values.
   ```bash
-  deno run --allow-read examples/descendant-selector/run.ts
+  bun run examples/descendant-selector/run.ts
   ```
 - **ISO 8601 Date Math:** Explore how the native Temporal API handles leap years
   and periods.
   ```bash
-  deno run --allow-read examples/date-math/run.ts
+  bun run examples/date-math/run.ts
   ```
 - **Module System (import):** Import functions and variables from other `.dwl`
   files.
   ```bash
-  deno run --allow-read examples/modules/run.ts
+  bun run examples/modules/run.ts
   ```
 - **CSV to XML (CLI):** Transform CSV to XML directly via the CLI.
   ```bash
-  deno task cli --script examples/csv-to-xml/transform.dwl --input examples/csv-to-xml/input.csv --out xml
+  bun run cli --script examples/csv-to-xml/transform.dwl --input examples/csv-to-xml/input.csv --out xml
   ```
 - **YAML Kubernetes Pods:** Parse a K8s Deployment YAML and extract environment
   variables.
   ```bash
-  deno run --allow-read examples/yaml-k8s-pod/run.ts
+  bun run examples/yaml-k8s-pod/run.ts
   ```
 - **Error Handling:** Safely process a batch with malformed records using
   `try()`.
   ```bash
-  deno run --allow-read examples/error-handling/run.ts
+  bun run examples/error-handling/run.ts
   ```
 - **HTTP Server:** Transform incoming JSON payloads in real-time.
   ```bash
-  deno run --allow-net --allow-read examples/http-server/server.ts
+  bun run examples/http-server/server.ts
   ```
 - **Connectors / ETL Flow:** Fetch and transform real data from an external API.
   ```bash
-  deno run --allow-net --allow-read examples/connectors/flow.ts
+  bun run examples/connectors/flow.ts
   ```
 - **Docs-as-Code Pipeline:** Orchestrate extraction, transformation, and
   loading.
   ```bash
-  deno run --allow-net --allow-read examples/pipeline/run.ts
+  bun run examples/pipeline/run.ts
   ```
 - **NDJSON Logs Processing:** Parse and filter streaming log lines.
   ```bash
-  deno run --allow-read examples/ndjson-to-json/run.ts <<< "n"
+  bun run examples/ndjson-to-json/run.ts <<< "n"
   ```
 - **Multipart Form Data:** Extract files and fields from a raw HTTP upload body.
   ```bash
-  deno run --allow-read examples/multipart-to-json/run.ts <<< "n"
+  bun run examples/multipart-to-json/run.ts <<< "n"
   ```
 - **URLEncoded Forms:** Parse x-www-form-urlencoded into deeply nested JSON
   structures.
   ```bash
-  deno run --allow-read examples/urlencoded-to-json/run.ts <<< "n"
+  bun run examples/urlencoded-to-json/run.ts <<< "n"
   ```
 - **XLSX Aggregation:** Read Microsoft Excel binary sheets and perform grouping
   and aggregations.
   ```bash
-  deno run --allow-read examples/xlsx-to-json/run.ts <<< "n"
+  bun run examples/xlsx-to-json/run.ts <<< "n"
   ```
 - **Plain Text Splitting:** Split, map and reduce unstructured text reports into
   objects.
   ```bash
-  deno run --allow-read examples/text-processing/run.ts <<< "n"
+  bun run examples/text-processing/run.ts <<< "n"
   ```
 - **E-commerce Order Enrichment (CLI):** Enrich an order payload using `vars`,
   `p()` properties, `expr?` existence checks and custom date parsing — all
   features injected via CLI flags.
   ```bash
-  deno task cli \
+  bun run cli \
     --input  examples/ecommerce/input.json \
     --script examples/ecommerce/transform.dwl \
     --props  examples/ecommerce/app.properties \
@@ -180,25 +177,29 @@ them from the project root:
   the same sales payload in a single `.dwl` script, using conditional fields and
   multi-output blocks.
   ```bash
-  deno run --allow-read examples/multi-output/run.ts
+  bun run examples/multi-output/run.ts
   ```
 
 ---
 
-## Why Deno?
+## Why Bun? (Migration from Deno)
 
-Deno provides unique advantages for a lightweight data transformation engine
-that Node and Bun don't offer natively:
+DenoWeave was originally built for Deno, and keeps its original name out of
+continuity. However, due to uncertainties around the future of the Deno project
+after its acquisition by Cloudflare, the runtime was migrated to **Bun** as the
+sole supported runtime.
 
-- **Run from URLs (No Install):** Users can execute DenoWeave directly from a
-  URL (e.g., `deno run https://...`) without needing a `package.json`,
-  `node_modules`, or an install step.
-- **Single-Binary Compilation:** The built-in `deno compile` cross-compiles the
-  entire engine into a standalone, zero-dependency executable natively for
-  Linux, Mac, or Windows.
-- **Strict Sandbox Security:** Unlike Bun, Deno denies file, network, and
-  environment access by default. Executing an untrusted data transformation
-  script is guaranteed safe unless explicitly granted (e.g., `--allow-read`).
+Bun provides compelling native capabilities for a zero-dependency data
+transformation engine:
+
+- **Native TypeScript Execution:** Runs `.ts` files and `tsconfig.json` path
+  aliases out of the box with zero build step.
+- **Built-in Standard Capabilities:** Provides native `Temporal`, `Bun.YAML`,
+  `Bun.serve`, `Bun.Glob`, and Web Streams (`CompressionStream` /
+  `DecompressionStream`) with **zero external npm dependencies**.
+- **Fast Startup & Single-Binary Compilation:** Instant CLI execution and
+  `bun build --compile` to package the entire engine into a standalone
+  executable for Linux, macOS, and Windows.
 
 ---
 
@@ -254,12 +255,12 @@ DataWeave 2.x syntax:
 ## Compilation / Standalone Build
 
 You can compile DenoWeave into a single, self-contained executable binary that
-runs on target systems without Deno or Node.js installed.
+runs on target systems without Bun or Node.js installed.
 
 ### Build for your current platform:
 
 ```bash
-deno task compile
+bun run compile
 ```
 
 This generates the executable binary at `build/denoweave` (or
@@ -267,17 +268,17 @@ This generates the executable binary at `build/denoweave` (or
 
 ### Cross-compiling for other platforms:
 
-You can build for other target operating systems using the `--target` flag:
+You can build for other target operating systems using Bun's `--target` flag:
 
 ```bash
 # Target Linux (x64)
-deno compile --allow-read --target x86_64-unknown-linux-gnu --output build/denoweave-linux src/cli/main.ts
+bun build --compile --target=bun-linux-x64 src/cli/main.ts --outfile build/denoweave-linux
 
 # Target Windows (x64)
-deno compile --allow-read --target x86_64-pc-windows-msvc --output build/denoweave-win src/cli/main.ts
+bun build --compile --target=bun-windows-x64 src/cli/main.ts --outfile build/denoweave-win
 
 # Target macOS (Apple Silicon / M1/M2/M3)
-deno compile --allow-read --target aarch64-apple-darwin --output build/denoweave-mac src/cli/main.ts
+bun build --compile --target=bun-darwin-arm64 src/cli/main.ts --outfile build/denoweave-mac
 ```
 
 ### Running the binary:
@@ -292,23 +293,23 @@ deno compile --allow-read --target aarch64-apple-darwin --output build/denoweave
 
 ```bash
 # Filter active users from a JSON file
-deno task cli --input data.json \
+bun run cli --input data.json \
   --expr 'payload.users filter ((u) -> u.active)'
 
 # Transform CSV → JSON with upper() and if
-printf 'name,score\nAlice,95\nBob,72' | deno task cli \
+printf 'name,score\nAlice,95\nBob,72' | bun run cli \
   --in csv --out json \
   --expr 'payload map ((r) -> { name: upper(r.name), pass: if (r.score >= 80) true else false })'
 
 # CSV → XML
-deno task cli --input data.csv --out xml \
+bun run cli --input data.csv --out xml \
   --expr 'groupBy(payload, (r) -> r.category)'
 
 # Run DSL script from a .dwl file
-deno task cli --script script.dwl --input data.json
+bun run cli --script script.dwl --input data.json
 
 # Multi-output script (two formats from one file)
-deno task cli --script multi.dwl --input data.json
+bun run cli --script multi.dwl --input data.json
 ```
 
 ---
@@ -400,16 +401,8 @@ Output:
 
 ```json
 {
-  "all_names": [
-    "Alice",
-    "Bob",
-    "Charlie",
-    "Dave"
-  ],
-  "roles": [
-    "Engineer",
-    "Manager"
-  ]
+  "all_names": ["Alice", "Bob", "Charlie", "Dave"],
+  "roles": ["Engineer", "Manager"]
 }
 ```
 
@@ -435,7 +428,7 @@ items map ((item) -> { name: item.name, price: item.price })
 ```
 
 ```bash
-deno task cli --script report.dwl --input data.json
+bun run cli --script report.dwl --input data.json
 # → {"total":3,"ids":[1,2,3]}
 #
 # name,price
@@ -450,7 +443,7 @@ You can map specific output blocks directly to files using the `--target` flag
 (format: `<block_index>:<file_path>`).
 
 ```bash
-deno task cli --allow-write --script report.dwl --input data.json \
+bun run cli --script report.dwl --input data.json \
   --target 1:report.json \
   --target 2:report.csv
 ```
@@ -496,7 +489,7 @@ positives.
 ## Supported Formats
 
 DenoWeave supports the same data formats as the official DataWeave playground.
-All adapters are implemented in pure TypeScript/Deno with **zero npm
+All adapters are implemented in pure TypeScript / Bun with **zero npm
 dependencies**.
 
 | Format         | MIME type                                                           | Input | Output | Notes                                                        |
@@ -504,7 +497,7 @@ dependencies**.
 | **JSON**       | `application/json`                                                  |  ✅   |   ✅   | Default format                                               |
 | **CSV**        | `application/csv`                                                   |  ✅   |   ✅   | RFC 4180; configurable delimiter & quoting                   |
 | **XML**        | `application/xml`                                                   |  ✅   |   ✅   | Hand-written recursive-descent parser                        |
-| **YAML**       | `application/yaml`                                                  |  ✅   |   ✅   | Via `@std/yaml` (MIT)                                        |
+| **YAML**       | `application/yaml`                                                  |  ✅   |   ✅   | Via Bun's native `Bun.YAML`                                  |
 | **NDJSON**     | `application/ndjson`                                                |  ✅   |   ✅   | One JSON value per line                                      |
 | **TEXT**       | `text/plain`                                                        |  ✅   |   ✅   | Raw string pass-through                                      |
 | **URLENCODED** | `application/x-www-form-urlencoded`                                 |  ✅   |   ✅   | Via native `URLSearchParams`                                 |
@@ -516,50 +509,49 @@ dependencies**.
 
 ## Tests
 
-The project includes a suite of more than **360 automated tests** covering the
-lexer, parser, evaluator, stdlib, and all data adapters.
+The project includes a suite of **360 automated tests** covering the lexer,
+parser, evaluator, stdlib, CLI, and all data adapters.
 
 To run the tests:
 
 ```bash
-deno task test
+bun test src/
 ```
 
 To run the tests in watch mode:
 
 ```bash
-deno task test:watch
+bun run test:watch
 ```
 
-To run the linter:
+### Formatting (`.ts` & `.dwl`)
 
-```bash
-deno task lint
-```
-
-To format the TypeScript codebase:
-
-```bash
-deno task fmt
-```
-
-### DataWeave Formatter
-
-DenoWeave includes a built-in, custom pretty-printer specifically designed for
-DataWeave (`.dwl`) scripts. It intelligently formats code while preserving all
+DenoWeave uses Bun's native formatter (`bun fmt`, configured in
+[bunfig.toml](./bunfig.toml)) for TypeScript/JSON/Markdown and a built-in
+custom pretty-printer for DataWeave (`.dwl`) scripts (which preserves all
 comments, handles nested blocks, and correctly indents `if`/`else` and lambda
-continuations.
+continuations).
 
-To format all `.dwl` files in your project:
+To format **both** `.ts` and `.dwl` files at once:
 
 ```bash
-deno task fmt:dwl
+bun run fmt
 ```
 
-To check for formatting issues without modifying files (useful in CI pipelines):
+To check formatting across both `.ts` and `.dwl` without modifying files (useful
+in CI pipelines):
 
 ```bash
-deno task fmt:dwl --check
+bun run fmt:check
+```
+
+You can also format or check each one individually:
+
+```bash
+bun run fmt:ts        # TypeScript / JS / JSON (via bunfig.toml)
+bun run fmt:ts:check
+bun run fmt:dwl       # DataWeave (.dwl) scripts only
+bun run fmt:dwl:check
 ```
 
 ---
@@ -593,18 +585,14 @@ web environments:
 - **In-Memory Processing:** DenoWeave currently loads the entire payload into
   memory to build its Abstract Syntax Tree (AST) and evaluate the
   transformation. This means it works exceptionally well for small to medium
-  payloads but will hit V8 memory limits if you attempt to process extremely
-  large datasets.
-- **Startup Time & Edge Computing:** Built on the V8 JavaScript engine,
-  DenoWeave natively leverages V8 Isolates. This enables near-instant startup
-  times without compilation steps, making it an excellent fit for modern Edge
-  environments (like Deno Deploy or Cloudflare Workers) where scripts need to
-  start and execute in milliseconds.
+  payloads if you stay within JS runtime memory limits.
+- **Startup Time & Native Execution:** Powered by Bun and JavaScriptCore,
+  DenoWeave starts and executes `.ts` transformations directly without a build
+  step, and can be compiled into standalone executables with `bun build --compile`.
 - **Future Evolution (Streaming & Wasm):** To handle larger files in the future,
-  the modern Deno ecosystem provides excellent native paths. The data adapters
-  could be refactored to use the Web Streams API to process data chunk-by-chunk.
-  Alternatively, the core evaluation engine could be ported to Rust and compiled
-  to WebAssembly (Wasm) for near-native speeds.
+  the data adapters could be refactored to use the Web Streams API to process
+  data chunk-by-chunk. Alternatively, the core evaluation engine could be ported
+  to Rust or Zig and compiled to WebAssembly (Wasm) for near-native speeds.
 
 ---
 
@@ -622,8 +610,7 @@ DenoWeave:
 ## Disclaimer
 
 DenoWeave is an independent, open-source project implemented from scratch in
-TypeScript/Deno with the sole purpose of interoperability and data
-compatibility. This project does not include or redistribute any proprietary
+TypeScript/Bun with the sole purpose of interoperability and data compatibility. This project does not include or redistribute any proprietary
 code. Compatibility with many DataWeave features is a project goal, but full
 compatibility is not guaranteed.
 

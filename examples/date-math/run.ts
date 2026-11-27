@@ -1,13 +1,18 @@
+import { readFile } from 'node:fs/promises';
 import { evaluate } from '@denoweave/evaluator/evaluator.ts';
 
-const transformDwl = await Deno.readTextFile(
+const inputJson = await readFile(
+  new URL('./input.json', import.meta.url),
+  'utf8',
+);
+const transformDwl = await readFile(
   new URL('./transform.dwl', import.meta.url),
+  'utf8',
 );
 
 try {
-  // We don't even need a payload for this example since we are showcasing literals
   const result = evaluate(transformDwl, {
-    payload: {},
+    payload: JSON.parse(inputJson),
   });
 
   console.log('--- Date Math Result ---');

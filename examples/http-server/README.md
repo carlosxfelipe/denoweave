@@ -7,10 +7,10 @@ transformed JSON.
 
 ## How to run
 
-1. Start the server (make sure you allow network and read permissions):
+1. Start the server:
 
 ```bash
-deno run --allow-net --allow-read server.ts
+bun run server.ts
 ```
 
 2. Open another terminal window and send a POST request using `curl`:

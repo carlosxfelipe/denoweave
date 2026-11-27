@@ -60,7 +60,8 @@ export class Lexer {
   private readNumber(line: number, col: number): Token {
     let value = '';
     while (
-      !this.isEOF() && (this.isDigit(this.peek()) || this.peek() === '.')
+      !this.isEOF() &&
+      (this.isDigit(this.peek()) || this.peek() === '.')
     ) {
       // Avoid consuming a second dot (e.g. `..` operator)
       if (this.peek() === '.' && this.peekAhead(1) === '.') break;
@@ -88,7 +89,8 @@ export class Lexer {
   private readIdentOrKeyword(line: number, col: number): Token {
     let value = '';
     while (
-      !this.isEOF() && (this.isAlphaNumeric(this.peek()) || this.peek() === '_')
+      !this.isEOF() &&
+      (this.isAlphaNumeric(this.peek()) || this.peek() === '_')
     ) {
       value += this.advance();
     }
@@ -175,7 +177,9 @@ export class Lexer {
         this.advance(); // consume closing '|'
 
         // Period literals in ISO 8601 start with P or -P (e.g., P1Y, -P1D)
-        const isPeriod = content.startsWith('P') || content.startsWith('-P') ||
+        const isPeriod =
+          content.startsWith('P') ||
+          content.startsWith('-P') ||
           content.startsWith('+P');
         const type = isPeriod
           ? TokenType.PERIOD_LITERAL
@@ -290,8 +294,12 @@ export class Lexer {
   }
 
   private isAlpha(ch: string): boolean {
-    return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch === '_' ||
-      ch === '$';
+    return (
+      (ch >= 'a' && ch <= 'z') ||
+      (ch >= 'A' && ch <= 'Z') ||
+      ch === '_' ||
+      ch === '$'
+    );
   }
 
   private isAlphaNumeric(ch: string): boolean {

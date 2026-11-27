@@ -32,9 +32,8 @@ await flow.execute();
 
 ## How to run
 
-Simply execute the `run.ts` file granting network permission (to access the
-external API) and read permission (to read the `.dwl` script):
+Simply execute the `run.ts` file with Bun:
 
 ```bash
-deno run --allow-net --allow-read run.ts
+bun run run.ts
 ```

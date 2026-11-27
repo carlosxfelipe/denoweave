@@ -381,8 +381,4 @@ export type Expression =
   | NonNullExpression;
 
 export type AnyNode =
-  | Program
-  | Expression
-  | Declaration
-  | Property
-  | DynamicExpansion;
+  Program | Expression | Declaration | Property | DynamicExpansion;

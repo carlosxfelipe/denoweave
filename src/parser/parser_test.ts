@@ -1,4 +1,4 @@
-import { assertEquals, assertThrows } from '@std/assert';
+import { assertEquals, assertThrows, test } from '../test_utils.ts';
 import { ParseError, Parser } from './parser.ts';
 import type { Expression } from '../ast/nodes.ts';
 import type * as AST from '../ast/nodes.ts';
@@ -11,37 +11,37 @@ function parse(src: string): Expression {
 
 // ── Literals ─────────────────────────────────────────────────────────────────
 
-Deno.test('Parser: integer literal', () => {
+test('Parser: integer literal', () => {
   const node = parse('42');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, 42);
 });
 
-Deno.test('Parser: float literal', () => {
+test('Parser: float literal', () => {
   const node = parse('3.14');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, 3.14);
 });
 
-Deno.test('Parser: string literal', () => {
+test('Parser: string literal', () => {
   const node = parse('"hello"');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, 'hello');
 });
 
-Deno.test('Parser: boolean true', () => {
+test('Parser: boolean true', () => {
   const node = parse('true');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, true);
 });
 
-Deno.test('Parser: boolean false', () => {
+test('Parser: boolean false', () => {
   const node = parse('false');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, false);
 });
 
-Deno.test('Parser: null literal', () => {
+test('Parser: null literal', () => {
   const node = parse('null');
   assertEquals(node.type, 'Literal');
   if (node.type === 'Literal') assertEquals(node.value, null);
@@ -49,7 +49,7 @@ Deno.test('Parser: null literal', () => {
 
 // ── Identifiers ───────────────────────────────────────────────────────────────
 
-Deno.test('Parser: identifier', () => {
+test('Parser: identifier', () => {
   const node = parse('payload');
   assertEquals(node.type, 'Identifier');
   if (node.type === 'Identifier') assertEquals(node.name, 'payload');
@@ -57,7 +57,7 @@ Deno.test('Parser: identifier', () => {
 
 // ── Member expressions ────────────────────────────────────────────────────────
 
-Deno.test('Parser: simple member access — payload.users', () => {
+test('Parser: simple member access — payload.users', () => {
   const node = parse('payload.users');
   assertEquals(node.type, 'MemberExpression');
   if (node.type === 'MemberExpression') {
@@ -67,7 +67,7 @@ Deno.test('Parser: simple member access — payload.users', () => {
   }
 });
 
-Deno.test('Parser: chained member access — a.b.c', () => {
+test('Parser: chained member access — a.b.c', () => {
   const node = parse('a.b.c');
   assertEquals(node.type, 'MemberExpression');
   if (node.type === 'MemberExpression') {
@@ -78,7 +78,7 @@ Deno.test('Parser: chained member access — a.b.c', () => {
 
 // ── Index expressions ─────────────────────────────────────────────────────────
 
-Deno.test('Parser: index expression — arr[0]', () => {
+test('Parser: index expression — arr[0]', () => {
   const node = parse('arr[0]');
   assertEquals(node.type, 'IndexExpression');
   if (node.type === 'IndexExpression') {
@@ -88,7 +88,7 @@ Deno.test('Parser: index expression — arr[0]', () => {
   }
 });
 
-Deno.test('Parser: member access with string key — p."content-type"', () => {
+test('Parser: member access with string key — p."content-type"', () => {
   const node = parse('p."content-type"');
   assertEquals(node.type, 'MemberExpression');
   if (node.type === 'MemberExpression') {
@@ -99,7 +99,7 @@ Deno.test('Parser: member access with string key — p."content-type"', () => {
 
 // ── Call expressions ──────────────────────────────────────────────────────────
 
-Deno.test('Parser: call with no args — fn()', () => {
+test('Parser: call with no args — fn()', () => {
   const node = parse('fn()');
   assertEquals(node.type, 'CallExpression');
   if (node.type === 'CallExpression') {
@@ -107,7 +107,7 @@ Deno.test('Parser: call with no args — fn()', () => {
   }
 });
 
-Deno.test('Parser: call with one arg — upper("hello")', () => {
+test('Parser: call with one arg — upper("hello")', () => {
   const node = parse('upper("hello")');
   assertEquals(node.type, 'CallExpression');
   if (node.type === 'CallExpression') {
@@ -116,20 +116,20 @@ Deno.test('Parser: call with one arg — upper("hello")', () => {
   }
 });
 
-Deno.test('Parser: call with multiple args — add(1, 2)', () => {
+test('Parser: call with multiple args — add(1, 2)', () => {
   const node = parse('add(1, 2)');
   assertEquals(node.type, 'CallExpression');
   if (node.type === 'CallExpression') assertEquals(node.arguments.length, 2);
 });
 
-Deno.test('Parser: member call — u.name.upper()', () => {
+test('Parser: member call — u.name.upper()', () => {
   const node = parse('u.name.upper()');
   assertEquals(node.type, 'CallExpression');
 });
 
 // ── Arrow functions ───────────────────────────────────────────────────────────
 
-Deno.test('Parser: single-param arrow — (u) -> u.name', () => {
+test('Parser: single-param arrow — (u) -> u.name', () => {
   const node = parse('(u) -> u.name');
   assertEquals(node.type, 'ArrowFunction');
   if (node.type === 'ArrowFunction') {
@@ -139,7 +139,7 @@ Deno.test('Parser: single-param arrow — (u) -> u.name', () => {
   }
 });
 
-Deno.test('Parser: multi-param arrow — (acc, x) -> acc + x', () => {
+test('Parser: multi-param arrow — (acc, x) -> acc + x', () => {
   const node = parse('(acc, x) -> acc + x');
   assertEquals(node.type, 'ArrowFunction');
   if (node.type === 'ArrowFunction') {
@@ -149,7 +149,7 @@ Deno.test('Parser: multi-param arrow — (acc, x) -> acc + x', () => {
   }
 });
 
-Deno.test('Parser: short arrow — x -> x * 2', () => {
+test('Parser: short arrow — x -> x * 2', () => {
   const node = parse('x -> x * 2');
   assertEquals(node.type, 'ArrowFunction');
   if (node.type === 'ArrowFunction') {
@@ -158,13 +158,13 @@ Deno.test('Parser: short arrow — x -> x * 2', () => {
   }
 });
 
-Deno.test('Parser: zero-param arrow — () -> 42', () => {
+test('Parser: zero-param arrow — () -> 42', () => {
   const node = parse('() -> 42');
   assertEquals(node.type, 'ArrowFunction');
   if (node.type === 'ArrowFunction') assertEquals(node.params.length, 0);
 });
 
-Deno.test('Parser: outer-paren arrow — ((u) -> u.name)', () => {
+test('Parser: outer-paren arrow — ((u) -> u.name)', () => {
   // DataWeave style: map receives ((u) -> ...)
   const node = parse('((u) -> u.name)');
   assertEquals(node.type, 'ArrowFunction');
@@ -172,13 +172,13 @@ Deno.test('Parser: outer-paren arrow — ((u) -> u.name)', () => {
 
 // ── Object expressions ────────────────────────────────────────────────────────
 
-Deno.test('Parser: empty object — {}', () => {
+test('Parser: empty object — {}', () => {
   const node = parse('{}');
   assertEquals(node.type, 'ObjectExpression');
   if (node.type === 'ObjectExpression') assertEquals(node.properties.length, 0);
 });
 
-Deno.test('Parser: object with properties — { name: "Alice", age: 30 }', () => {
+test('Parser: object with properties — { name: "Alice", age: 30 }', () => {
   const node = parse('{ name: "Alice", age: 30 }');
   assertEquals(node.type, 'ObjectExpression');
   if (node.type === 'ObjectExpression') {
@@ -190,7 +190,7 @@ Deno.test('Parser: object with properties — { name: "Alice", age: 30 }', () =>
   }
 });
 
-Deno.test('Parser: shorthand property — { name }', () => {
+test('Parser: shorthand property — { name }', () => {
   const node = parse('{ name }');
   assertEquals(node.type, 'ObjectExpression');
   if (node.type === 'ObjectExpression') {
@@ -200,7 +200,7 @@ Deno.test('Parser: shorthand property — { name }', () => {
   }
 });
 
-Deno.test('Parser: dynamic property key — { ("a" ++ "b"): 1 }', () => {
+test('Parser: dynamic property key — { ("a" ++ "b"): 1 }', () => {
   const node = parse('{ ("a" ++ "b"): 1 }');
   assertEquals(node.type, 'ObjectExpression');
   if (node.type === 'ObjectExpression') {
@@ -210,7 +210,7 @@ Deno.test('Parser: dynamic property key — { ("a" ++ "b"): 1 }', () => {
   }
 });
 
-Deno.test('Parser: dynamic object expansion — { (items) }', () => {
+test('Parser: dynamic object expansion — { (items) }', () => {
   const node = parse('{ (items) }');
   assertEquals(node.type, 'ObjectExpression');
   if (node.type === 'ObjectExpression') {
@@ -224,13 +224,13 @@ Deno.test('Parser: dynamic object expansion — { (items) }', () => {
 
 // ── Array expressions ─────────────────────────────────────────────────────────
 
-Deno.test('Parser: empty array — []', () => {
+test('Parser: empty array — []', () => {
   const node = parse('[]');
   assertEquals(node.type, 'ArrayExpression');
   if (node.type === 'ArrayExpression') assertEquals(node.elements.length, 0);
 });
 
-Deno.test('Parser: array with elements — [1, 2, 3]', () => {
+test('Parser: array with elements — [1, 2, 3]', () => {
   const node = parse('[1, 2, 3]');
   assertEquals(node.type, 'ArrayExpression');
   if (node.type === 'ArrayExpression') assertEquals(node.elements.length, 3);
@@ -238,13 +238,13 @@ Deno.test('Parser: array with elements — [1, 2, 3]', () => {
 
 // ── Binary expressions ────────────────────────────────────────────────────────
 
-Deno.test('Parser: equality — x == 1', () => {
+test('Parser: equality — x == 1', () => {
   const node = parse('x == 1');
   assertEquals(node.type, 'BinaryExpression');
   if (node.type === 'BinaryExpression') assertEquals(node.operator, '==');
 });
 
-Deno.test('Parser: arithmetic — a + b * c (precedence)', () => {
+test('Parser: arithmetic — a + b * c (precedence)', () => {
   const node = parse('a + b * c');
   // Should parse as a + (b * c)
   assertEquals(node.type, 'BinaryExpression');
@@ -257,7 +257,7 @@ Deno.test('Parser: arithmetic — a + b * c (precedence)', () => {
   }
 });
 
-Deno.test('Parser: comparison chain — x > 0 and x < 10', () => {
+test('Parser: comparison chain — x > 0 and x < 10', () => {
   const node = parse('x > 0 and x < 10');
   assertEquals(node.type, 'BinaryExpression');
   if (node.type === 'BinaryExpression') assertEquals(node.operator, 'and');
@@ -265,13 +265,13 @@ Deno.test('Parser: comparison chain — x > 0 and x < 10', () => {
 
 // ── Unary expressions ─────────────────────────────────────────────────────────
 
-Deno.test('Parser: unary not — not active', () => {
+test('Parser: unary not — not active', () => {
   const node = parse('not active');
   assertEquals(node.type, 'UnaryExpression');
   if (node.type === 'UnaryExpression') assertEquals(node.operator, 'not');
 });
 
-Deno.test('Parser: unary minus — -42', () => {
+test('Parser: unary minus — -42', () => {
   const node = parse('-42');
   assertEquals(node.type, 'UnaryExpression');
   if (node.type === 'UnaryExpression') assertEquals(node.operator, '-');
@@ -279,7 +279,7 @@ Deno.test('Parser: unary minus — -42', () => {
 
 // ── If expression ─────────────────────────────────────────────────────────────
 
-Deno.test('Parser: if expression', () => {
+test('Parser: if expression', () => {
   const node = parse('if (x > 0) "positive" else "negative"');
   assertEquals(node.type, 'IfExpression');
   if (node.type === 'IfExpression') {
@@ -291,7 +291,7 @@ Deno.test('Parser: if expression', () => {
 
 // ── Pipe expression ───────────────────────────────────────────────────────────
 
-Deno.test('Parser: pipe expression — payload |> transform', () => {
+test('Parser: pipe expression — payload |> transform', () => {
   const node = parse('payload |> transform');
   assertEquals(node.type, 'PipeExpression');
   if (node.type === 'PipeExpression') {
@@ -302,7 +302,7 @@ Deno.test('Parser: pipe expression — payload |> transform', () => {
 
 // ── DSL operators ─────────────────────────────────────────────────────────────
 
-Deno.test('Parser: map expression — payload.users map ((u) -> u.name)', () => {
+test('Parser: map expression — payload.users map ((u) -> u.name)', () => {
   const node = parse('payload.users map ((u) -> u.name)');
   assertEquals(node.type, 'MapExpression');
   if (node.type === 'MapExpression') {
@@ -315,7 +315,7 @@ Deno.test('Parser: map expression — payload.users map ((u) -> u.name)', () => 
   }
 });
 
-Deno.test('Parser: filter expression — users filter ((u) -> u.active)', () => {
+test('Parser: filter expression — users filter ((u) -> u.active)', () => {
   const node = parse('users filter ((u) -> u.active)');
   assertEquals(node.type, 'FilterExpression');
   if (node.type === 'FilterExpression') {
@@ -323,23 +323,20 @@ Deno.test('Parser: filter expression — users filter ((u) -> u.active)', () => 
   }
 });
 
-Deno.test(
-  'Parser: reduce expression — nums reduce ((acc, x) -> acc + x)',
-  () => {
-    const node = parse('nums reduce ((acc, x) -> acc + x)');
-    assertEquals(node.type, 'ReduceExpression');
-    if (node.type === 'ReduceExpression') {
-      const lambda = node.lambda as AST.ArrowFunction;
-      assertEquals(lambda.params.length, 2);
-      assertEquals(lambda.params[0].name, 'acc');
-      assertEquals(lambda.params[1].name, 'x');
-    }
-  },
-);
+test('Parser: reduce expression — nums reduce ((acc, x) -> acc + x)', () => {
+  const node = parse('nums reduce ((acc, x) -> acc + x)');
+  assertEquals(node.type, 'ReduceExpression');
+  if (node.type === 'ReduceExpression') {
+    const lambda = node.lambda as AST.ArrowFunction;
+    assertEquals(lambda.params.length, 2);
+    assertEquals(lambda.params[0].name, 'acc');
+    assertEquals(lambda.params[1].name, 'x');
+  }
+});
 
 // ── Integration: full DataWeave expression ────────────────────────────────────
 
-Deno.test('Parser: full DataWeave expression', () => {
+test('Parser: full DataWeave expression', () => {
   const src = `payload.users map ((u) -> {
     name: upper(u.name),
     active: u.enabled
@@ -378,15 +375,15 @@ Deno.test('Parser: full DataWeave expression', () => {
 
 // ── Error handling ────────────────────────────────────────────────────────────
 
-Deno.test('Parser: throws on unexpected token', () => {
+test('Parser: throws on unexpected token', () => {
   assertThrows(() => parse('42 +'), ParseError);
 });
 
-Deno.test('Parser: throws on unclosed object', () => {
+test('Parser: throws on unclosed object', () => {
   assertThrows(() => parse('{ name: "Alice"'), ParseError);
 });
 
-Deno.test('Parser: default operator', () => {
+test('Parser: default operator', () => {
   const node = parse('x default "fallback"');
   assertEquals(node.type, 'DefaultExpression');
   if (node.type === 'DefaultExpression') {
@@ -395,7 +392,7 @@ Deno.test('Parser: default operator', () => {
   }
 });
 
-Deno.test('Parser: as casting operator', () => {
+test('Parser: as casting operator', () => {
   const node = parse('x as String { format: "yyyy" }');
   assertEquals(node.type, 'AsExpression');
   if (node.type === 'AsExpression') {
@@ -407,7 +404,7 @@ Deno.test('Parser: as casting operator', () => {
 
 // ── Infix higher-order functions ─────────────────────────────────────────────
 
-Deno.test('Parser: infix groupBy with shorthand lambda', () => {
+test('Parser: infix groupBy with shorthand lambda', () => {
   const node = parse('payload groupBy $.category');
   assertEquals(node.type, 'InfixFunctionExpression');
   if (node.type === 'InfixFunctionExpression') {
@@ -417,7 +414,7 @@ Deno.test('Parser: infix groupBy with shorthand lambda', () => {
   }
 });
 
-Deno.test('Parser: infix orderBy with arrow lambda', () => {
+test('Parser: infix orderBy with arrow lambda', () => {
   const node = parse('payload orderBy ((item) -> item.age)');
   assertEquals(node.type, 'InfixFunctionExpression');
   if (node.type === 'InfixFunctionExpression') {
@@ -426,7 +423,7 @@ Deno.test('Parser: infix orderBy with arrow lambda', () => {
   }
 });
 
-Deno.test('Parser: chained infix functions', () => {
+test('Parser: chained infix functions', () => {
   const node = parse('payload distinctBy $.id groupBy $.category');
   assertEquals(node.type, 'InfixFunctionExpression');
   if (node.type === 'InfixFunctionExpression') {
@@ -438,7 +435,7 @@ Deno.test('Parser: chained infix functions', () => {
   }
 });
 
-Deno.test('Parser: infix mixes with map/filter', () => {
+test('Parser: infix mixes with map/filter', () => {
   const node = parse('payload filter ($.active) groupBy $.role');
   assertEquals(node.type, 'InfixFunctionExpression');
   if (node.type === 'InfixFunctionExpression') {
@@ -447,26 +444,20 @@ Deno.test('Parser: infix mixes with map/filter', () => {
   }
 });
 
-Deno.test(
-  'Parser: infix function names still usable as call expressions',
-  () => {
-    const node = parse('groupBy(payload, (r) -> r.category)');
-    assertEquals(node.type, 'CallExpression');
-  },
-);
+test('Parser: infix function names still usable as call expressions', () => {
+  const node = parse('groupBy(payload, (r) -> r.category)');
+  assertEquals(node.type, 'CallExpression');
+});
 
-Deno.test(
-  'Parser: infix function name as plain argument is not misparsed',
-  () => {
-    const node = parse('f(groupBy)');
-    assertEquals(node.type, 'CallExpression');
-    if (node.type === 'CallExpression') {
-      assertEquals(node.arguments[0].type, 'Identifier');
-    }
-  },
-);
+test('Parser: infix function name as plain argument is not misparsed', () => {
+  const node = parse('f(groupBy)');
+  assertEquals(node.type, 'CallExpression');
+  if (node.type === 'CallExpression') {
+    assertEquals(node.arguments[0].type, 'Identifier');
+  }
+});
 
-Deno.test('Parser: header declarations and body', () => {
+test('Parser: header declarations and body', () => {
   const src = `%dw 2.0
 output application/json
 type T = { id: String }
@@ -483,7 +474,7 @@ f(x)`;
   assertEquals(prog.body.type, 'CallExpression');
 });
 
-Deno.test('Parser: structured type declaration with constraints', () => {
+test('Parser: structured type declaration with constraints', () => {
   const src = `%dw 2.0
 type PositiveNumber = Number { minimum: 0 }
 type Name = String
@@ -507,7 +498,7 @@ f(1, 2)`;
   assertEquals(f.params[1].typeAnnotation, undefined);
 });
 
-Deno.test('Parser: import declarations', () => {
+test('Parser: import declarations', () => {
   const src = `%dw 2.0
 import * from dw::core::Strings
 import upper, lower from dw::core::Strings
@@ -525,10 +516,13 @@ payload`;
 
   const d2 = prog.declarations[1] as AST.ImportDeclaration;
   assertEquals(d2.moduleName, 'dw::core::Strings');
-  assertEquals(d2.imports, [{ name: 'upper', alias: undefined }, {
-    name: 'lower',
-    alias: undefined,
-  }]);
+  assertEquals(d2.imports, [
+    { name: 'upper', alias: undefined },
+    {
+      name: 'lower',
+      alias: undefined,
+    },
+  ]);
 
   const d3 = prog.declarations[2] as AST.ImportDeclaration;
   assertEquals(d3.moduleName, 'custom::Utils');
@@ -539,7 +533,7 @@ payload`;
   assertEquals(d4.imports, 'namespace');
 });
 
-Deno.test('Parser: temporal literal', () => {
+test('Parser: temporal literal', () => {
   const prog = Parser.fromSource('|2024-01-15| + |P1D|').parse();
   assertEquals(prog.type, 'Program');
   assertEquals(prog.body.type, 'BinaryExpression');

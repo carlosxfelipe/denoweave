@@ -35,7 +35,7 @@ export function parseCSV(input: string, options: CsvOptions = {}): Value {
   }
 
   return rows.map((row): Value =>
-    coerce ? row.map((v) => coerceValue(String(v))) : row.map(String)
+    coerce ? row.map((v) => coerceValue(String(v))) : row.map(String),
   );
 }
 
@@ -63,19 +63,21 @@ export function toCSV(data: Value, options: CsvOptions = {}): string {
     for (const row of rows) {
       const obj = row as DWObject;
       lines.push(
-        headers.map((h) =>
-          quoteField(String(obj[h] ?? ''), delimiter, quoteChar)
-        ).join(delimiter),
+        headers
+          .map((h) => quoteField(String(obj[h] ?? ''), delimiter, quoteChar))
+          .join(delimiter),
       );
     }
     return lines.join('\n');
   } else {
     // Array rows
-    return (rows as Value[][]).map((row) =>
-      row.map((v) => quoteField(String(v ?? ''), delimiter, quoteChar)).join(
-        delimiter,
+    return (rows as Value[][])
+      .map((row) =>
+        row
+          .map((v) => quoteField(String(v ?? ''), delimiter, quoteChar))
+          .join(delimiter),
       )
-    ).join('\n');
+      .join('\n');
   }
 }
 
@@ -159,11 +161,13 @@ function quoteField(
   quoteChar: string,
 ): string {
   if (
-    value.includes(delimiter) || value.includes(quoteChar) ||
+    value.includes(delimiter) ||
+    value.includes(quoteChar) ||
     value.includes('\n')
   ) {
-    return quoteChar + value.replaceAll(quoteChar, quoteChar + quoteChar) +
-      quoteChar;
+    return (
+      quoteChar + value.replaceAll(quoteChar, quoteChar + quoteChar) + quoteChar
+    );
   }
   return value;
 }
