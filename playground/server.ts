@@ -392,5 +392,5 @@ const server = Bun.serve({
 });
 
 console.log(
-  `\n⚡ DenoWeave Playground running at http://localhost:${server.port}\n`,
+  `\n🚀 DenoWeave Playground running at http://localhost:${server.port}\n`,
 );
