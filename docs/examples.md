@@ -6,7 +6,7 @@ self-contained Bun program you can run directly.
 ## JSON to JSON — Order Transformation
 
 Demonstrates: `type` hints, `fun`, `var`, `match/case`, `do` blocks, `map`,
-`reduce`, `sizeOf`, `now()`.
+`reduce`, `sizeOf`, `round`.
 
 ```typescript
 import { evaluate } from '@denoweave/engine';
@@ -18,7 +18,6 @@ output application/json
 type Item = { name: String, qty: Number, price: Number }
 
 var taxRate = 0.10
-var currency = "USD"
 
 fun calculateTotal(quantity: Number, unitPrice: Number): Number =
   (quantity * unitPrice) * (1 + taxRate)
@@ -74,8 +73,9 @@ console.log(JSON.stringify(result, null, 2));
 
 ## Error Handling with `try()`
 
-Demonstrates: processing a batch where some records may be malformed. `try()`
-returns `{ success: true, value }` or `{ success: false, error: { message } }`,
+Demonstrates: processing a batch where some records may contain `null` values
+that trigger runtime errors (arithmetic on `null` or `!` non-null assertions).
+`try()` returns `{ success: true, value }` or `{ success: false, error: { message } }`,
 preventing a single bad record from aborting the entire transformation.
 
 ```typescript
@@ -87,9 +87,9 @@ output application/json
 
 fun processRecord(emp) = {
   id: emp.id,
-  fullName: upper(emp.name),
+  fullName: upper(emp.name default ""),
   annualSalary: emp.salary * 12,
-  dept: emp.department.name
+  dept: emp.department!.name
 }
 
 ---
@@ -98,10 +98,10 @@ payload map ((emp) ->
     var result = try(() -> processRecord(emp))
     ---
     if (result.success)
-      { status: "OK",    data:   result.value         }
+      { status: "OK",    data:   result.value        }
     else
       { status: "ERROR", id:     emp.id,
-                         reason: result.error.message  }
+                         reason: result.error.message }
   }
 )
 `;
@@ -109,8 +109,8 @@ payload map ((emp) ->
 const result = evaluate(script, {
   payload: [
     { id: 1, name: 'Alice', salary: 5000, department: { name: 'Engineering' } },
-    { id: 2, name: null, salary: 4000, department: { name: 'Marketing' } }, // will fail on upper(null)
-    { id: 3, name: 'Bob', salary: 6000, department: { name: 'Product' } },
+    { id: 2, name: 'Bob', salary: null, department: { name: 'HR' } }, // fails on salary * 12
+    { id: 3, name: 'Charlie', salary: 8000, department: null }, // fails on department!
   ],
 });
 
@@ -207,14 +207,14 @@ console.log(JSON.stringify(result, null, 2));
 
 ## Module Imports
 
-Demonstrates: importing functions from a local `.dwl` module using `import`.
+Demonstrates: importing functions from a `.dwl` module using `import` (module
+files contain declarations only, without `---`).
 
 ```typescript
 import { evaluate } from '@denoweave/engine';
 
 // Provide a moduleResolver so the engine can locate custom modules
 const moduleResolver = (moduleName: string): string => {
-  // moduleName e.g. "custom::math" -> read from disk or inline here
   const modules: Record<string, string> = {
     'custom::math': `
       fun add(a, b) = a + b
@@ -283,7 +283,7 @@ const blocks = splitMultiOutputScript(script);
 
 for (const block of blocks) {
   const result = evaluate(block.source, { payload });
-  // block.format is a short name: 'json', 'csv', 'xml', etc.
+  // block.format is a short Format key: 'json', 'csv', 'xml', etc.
   const output = serialize(result, block.format as Format);
   console.log(`--- ${block.format} ---`);
   console.log(output);
@@ -333,5 +333,6 @@ console.log(JSON.stringify(result, null, 2));
 
 > [!NOTE]
 > The `p()` function (property lookup) is intended for **CLI usage** via
-> `--props`. When using `@denoweave/engine` as a library, use `vars` to inject
-> runtime values programmatically instead.
+> `--props` (falling back to environment variables). When using
+> `@denoweave/engine` as a library, pass runtime values via `vars` in the
+> `context` object.
