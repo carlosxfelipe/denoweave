@@ -589,7 +589,7 @@ class Evaluator {
    */
   private getProperty(obj: Value, name: string): Value {
     if (obj === null || obj === undefined) {
-      throw new RuntimeError(`Cannot access property "${name}" of ${obj}`);
+      return null;
     }
 
     if (Array.isArray(obj)) {

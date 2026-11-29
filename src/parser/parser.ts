@@ -1483,7 +1483,9 @@ export class Parser {
         break; // unexpected token — will fail on expect(HEADER_SEPARATOR) below
       }
     }
-    this.expect(TokenType.HEADER_SEPARATOR); // consume ---
+    if (this.check(TokenType.HEADER_SEPARATOR) || declarations.length > 0) {
+      this.expect(TokenType.HEADER_SEPARATOR); // consume ---
+    }
     const body = this.parseExpression();
     this.expect(TokenType.RBRACE);
     return {

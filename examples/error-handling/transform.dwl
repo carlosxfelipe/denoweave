@@ -10,7 +10,7 @@ fun processRecord(emp) = {
   id: emp.id,
   fullName: upper(emp.name),
   annualSalary: emp.salary * 12,
-  dept: emp.department.name
+  dept: emp.department!.name
 }
 
 ---

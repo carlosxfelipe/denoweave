@@ -1,4 +1,5 @@
 import type { DWFunction, Value } from '../evaluator/environment.ts';
+import { temporal } from '../evaluator/temporal.ts';
 
 export const MATH_FUNCTIONS: Record<string, Value> = {
   abs: ((n: Value): Value => Math.abs(n as number)) as DWFunction,
@@ -43,9 +44,24 @@ export const MATH_FUNCTIONS: Record<string, Value> = {
     return false;
   }) as DWFunction,
   typeOf: ((v: Value): Value => {
-    if (v === null) return 'null';
-    if (Array.isArray(v)) return 'array';
-    return typeof v;
+    if (v === null || v === undefined) return 'Null';
+    if (Array.isArray(v)) return 'Array';
+    if (v instanceof Date) return 'Date';
+    if (v instanceof RegExp) return 'Regex';
+    if (temporal.isDuration(v)) return 'Period';
+    if (temporal.isTemporal(v)) return 'Date';
+    switch (typeof v) {
+      case 'string':
+        return 'String';
+      case 'number':
+        return 'Number';
+      case 'boolean':
+        return 'Boolean';
+      case 'function':
+        return 'Function';
+      default:
+        return 'Object';
+    }
   }) as DWFunction,
 
   // Length (works on strings, arrays, objects)

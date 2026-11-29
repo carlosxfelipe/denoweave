@@ -720,9 +720,9 @@ test('Evaluator: runtime errors carry source line/column', () => {
 
 test('Evaluator: property access error includes position', () => {
   const err = assertThrows(
-    () => evaluate('payload.foo.bar', { payload: {} }),
+    () => evaluate('payload.foo!.bar', { payload: {} }),
     RuntimeError,
-    'Cannot access property "bar"',
+    'Value is null but asserted non-null (!)',
   );
   assertEquals(err.line, 1);
   assertEquals(err.column, 1);
@@ -855,19 +855,25 @@ test('Evaluator: vars context is accessible', () => {
   assertEquals(evaluate("vars.unknown default 'test'", ctx), 'test');
 });
 
-test('Evaluator: optional chaining (?.)', () => {
+test('Evaluator: null-safe property navigation (DW 2.x) and optional chaining (?.)', () => {
   const ctx = { payload: { a: null } };
 
-  // Safe navigation returns null
+  // DW 2.x null-safe navigation returns null
+  assertEquals(evaluate('payload.a.b', ctx), null);
+  assertEquals(evaluate('payload.a.b.c', ctx), null);
   assertEquals(evaluate('payload.a?.b?.c', ctx), null);
   assertEquals(evaluate('payload.missing?.x', ctx), null);
 
-  // Normal navigation throws
+  // Explicit non-null assertion throws
   assertThrows(
-    () => evaluate('payload.a.b', ctx),
+    () => evaluate('payload.a!.b', ctx),
     RuntimeError,
-    'Cannot access property "b" of null',
+    'Value is null but asserted non-null (!)',
   );
+});
+
+test('Evaluator: do block without --- when no declarations are present', () => {
+  assertEquals(evaluate('do { 1 + 2 * 3 }'), 7);
 });
 
 test('Evaluator: non-null assertion (!)', () => {

@@ -94,10 +94,15 @@ test('Stdlib: isDecimal / isInteger', () => {
 });
 
 test('Stdlib: typeOf', () => {
-  assertEquals(evaluate('typeOf(42)'), 'number');
-  assertEquals(evaluate('typeOf("hi")'), 'string');
-  assertEquals(evaluate('typeOf([])'), 'array');
-  assertEquals(evaluate('typeOf(null)'), 'null');
+  assertEquals(evaluate('typeOf(42)'), 'Number');
+  assertEquals(evaluate('typeOf("hi")'), 'String');
+  assertEquals(evaluate('typeOf(true)'), 'Boolean');
+  assertEquals(evaluate('typeOf([])'), 'Array');
+  assertEquals(evaluate('typeOf({ a: 1 })'), 'Object');
+  assertEquals(evaluate('typeOf(null)'), 'Null');
+  assertEquals(evaluate('typeOf(|2024-01-15|)'), 'Date');
+  assertEquals(evaluate('typeOf(|P1D|)'), 'Period');
+  assertEquals(evaluate('typeOf(/abc/)'), 'Regex');
 });
 
 test('Stdlib: isNull / isEmpty / length', () => {
@@ -311,11 +316,12 @@ test('Stdlib: readUrl', () => {
   assertEquals((result as Record<string, string>).id, '12345');
 });
 test('Stdlib: try', () => {
-  // Sucesso
+  // Sucesso (inclusive navegação nula 1:1 DW 2.x)
   assertEquals(evaluate('try(() -> 10 + 5)'), { success: true, value: 15 });
+  assertEquals(evaluate('try(() -> null.foo)'), { success: true, value: null });
 
-  // Erro (acessar propriedade de nulo lançaria RuntimeError na avaliação)
-  const errResult = evaluate('try(() -> null.foo)') as {
+  // Erro (non-null assertion `!` em valor nulo lança RuntimeError)
+  const errResult = evaluate('try(() -> null.foo!)') as {
     success: boolean;
     error: { message: string };
   };
