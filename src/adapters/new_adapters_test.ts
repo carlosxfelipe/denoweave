@@ -7,6 +7,7 @@ import { parseDW, toDW } from './dw.ts';
 import { parseXLSX, toXLSX } from './xlsx.ts';
 import { parse, serialize } from './index.ts';
 import { evaluate } from '../evaluator/evaluator.ts';
+import { temporal } from '../evaluator/temporal.ts';
 
 // ── NDJSON ────────────────────────────────────────────────────────────────────
 
@@ -234,6 +235,16 @@ test('Adapter DW: serialize ISO date as temporal literal', () => {
 test('Adapter DW: serialize ISO period as temporal literal', () => {
   const result = toDW('P1D');
   assertEquals(result, '|P1D|');
+});
+
+test('Adapter DW: serialize Date instance as temporal literal', () => {
+  const date = new Date('2024-01-01T12:30:00.000Z');
+  assertEquals(toDW(date), '|2024-01-01T12:30:00.000Z|');
+});
+
+test('Adapter DW: serialize Temporal value as temporal literal', () => {
+  const date = temporal.plainDateFrom('2024-01-15');
+  assertEquals(toDW(date), '|2024-01-15|');
 });
 
 test('Adapter DW: serialize regular string with double quotes', () => {

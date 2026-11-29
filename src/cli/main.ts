@@ -10,7 +10,11 @@ import { writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { detectFormat, HELP_TEXT, parseArgs, VERSION } from './args.ts';
-import { evaluate, splitMultiOutputScript } from '../evaluator/evaluator.ts';
+import {
+  evaluate,
+  mimeToFormat,
+  splitMultiOutputScript,
+} from '../evaluator/evaluator.ts';
 import { parse, serialize } from '../adapters/index.ts';
 import { setProperties } from '../stdlib/index.ts';
 import type { Format } from '../adapters/index.ts';
@@ -183,16 +187,10 @@ async function main(): Promise<void> {
       // Extract `output` directive from script header for single-output
       let scriptOutFormat: string | null = null;
       const outputMatch = block.source.match(
-        /^output\s+(application|text)\/([\w-]+)/m,
+        /^output\s+(application|text|multipart)\/([a-zA-Z0-9+\-_.]+)/m,
       );
       if (outputMatch) {
-        const mime = `${outputMatch[1]}/${outputMatch[2]}`;
-        if (mime.includes('json')) scriptOutFormat = 'json';
-        else if (mime.includes('xml')) scriptOutFormat = 'xml';
-        else if (mime.includes('csv')) scriptOutFormat = 'csv';
-        else if (mime.includes('yaml') || mime.includes('yml')) {
-          scriptOutFormat = 'yaml';
-        }
+        scriptOutFormat = mimeToFormat(`${outputMatch[1]}/${outputMatch[2]}`);
       }
       outFmt = (
         cliOutFmt !== 'json' ? cliOutFmt : (scriptOutFormat ?? cliOutFmt)

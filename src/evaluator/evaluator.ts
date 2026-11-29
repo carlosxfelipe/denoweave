@@ -1232,7 +1232,7 @@ export function splitMultiOutputScript(source: string): OutputBlock[] {
   // header tokens) by a `---` separator on its own line.
   // We collect every occurrence as a potential block boundary.
   const outputLineRe =
-    /^[ \t]*output[ \t]+(application|text)\/([a-zA-Z0-9+\-_.]+)[^\n]*$/gm;
+    /^[ \t]*output[ \t]+(application|text|multipart)\/([a-zA-Z0-9+\-_.]+)[^\n]*$/gm;
 
   interface RawBlock {
     outputLine: number; // index of the `output` line in `lines`
@@ -1310,13 +1310,16 @@ export function splitMultiOutputScript(source: string): OutputBlock[] {
 }
 
 /** Convert a MIME type string to a format key recognised by the adapters. */
-function mimeToFormat(mime: string): string {
-  if (mime.includes('json')) return 'json';
-  if (mime.includes('csv')) return 'csv';
-  if (mime.includes('xml')) return 'xml';
-  if (mime.includes('yaml') || mime.includes('yml')) return 'yaml';
-  if (mime.includes('ndjson') || mime.includes('x-ndjson')) return 'ndjson';
-  if (mime.includes('urlencoded')) return 'urlencoded';
-  if (mime.includes('multipart')) return 'multipart';
+export function mimeToFormat(mime: string): string {
+  const m = mime.toLowerCase();
+  if (m.includes('spreadsheetml.sheet') || m.includes('xlsx')) return 'xlsx';
+  if (m.includes('ndjson') || m.includes('x-ndjson')) return 'ndjson';
+  if (m.includes('json')) return 'json';
+  if (m.includes('csv')) return 'csv';
+  if (m.includes('xml')) return 'xml';
+  if (m.includes('yaml') || m.includes('yml')) return 'yaml';
+  if (m.includes('urlencoded')) return 'urlencoded';
+  if (m.includes('multipart')) return 'multipart';
+  if (m === 'application/dw' || m.endsWith('/dw')) return 'dw';
   return 'text';
 }

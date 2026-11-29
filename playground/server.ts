@@ -36,36 +36,6 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-// ── Output format detection ────────────────────────────────────────────────────
-
-const OUTPUT_FORMAT_PATTERNS: Array<[RegExp, string]> = [
-  [/output\s+application\/json/i, 'json'],
-  [/output\s+application\/xml/i, 'xml'],
-  [/output\s+text\/xml/i, 'xml'],
-  [/output\s+application\/csv/i, 'csv'],
-  [/output\s+text\/csv/i, 'csv'],
-  [/output\s+application\/yaml/i, 'yaml'],
-  [/output\s+text\/yaml/i, 'yaml'],
-  [/output\s+text\/plain/i, 'text'],
-  [/output\s+application\/ndjson/i, 'ndjson'],
-  [/output\s+application\/x-ndjson/i, 'ndjson'],
-  [/output\s+application\/x-www-form-urlencoded/i, 'urlencoded'],
-  [/output\s+multipart\/form-data/i, 'multipart'],
-  [/output\s+application\/dw/i, 'dw'],
-  [
-    /output\s+application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/i,
-    'xlsx',
-  ],
-  [/output\s+application\/xlsx/i, 'xlsx'],
-];
-
-function detectOutputFormat(code: string): string {
-  for (const [pattern, fmt] of OUTPUT_FORMAT_PATTERNS) {
-    if (pattern.test(code)) return fmt;
-  }
-  return 'json';
-}
-
 // ── Evaluate handler ───────────────────────────────────────────────────────────
 
 async function handleEvaluate(req: Request): Promise<Response> {

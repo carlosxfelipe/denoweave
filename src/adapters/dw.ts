@@ -1,4 +1,5 @@
 import type { DWObject, Value } from '../evaluator/environment.ts';
+import { temporal } from '../evaluator/temporal.ts';
 
 /**
  * application/dw adapter — DataWeave notation serializer.
@@ -83,6 +84,14 @@ function serialise(value: Value, depth: number, indent: number): string {
     // DataWeave temporal literals (ISO dates / periods) use pipe notation
     if (isTemporalString(value)) return `|${value}|`;
     return `"${escapeString(value)}"`;
+  }
+
+  if (value instanceof Date) {
+    return `|${value.toISOString()}|`;
+  }
+
+  if (temporal.isTemporal(value)) {
+    return `|${value.toString()}|`;
   }
 
   const pad = ' '.repeat(depth * indent);

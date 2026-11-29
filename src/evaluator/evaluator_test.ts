@@ -986,3 +986,26 @@ output application/xml
   assertEquals(blocks[0].format, 'text');
   assertEquals(blocks[1].format, 'xml');
 });
+
+test('splitMultiOutputScript: maps dw, ndjson, xlsx, and multipart MIME types', () => {
+  const src = `output application/dw
+---
+{ a: 1 }
+output application/ndjson
+---
+[{ b: 2 }]
+output application/xlsx
+---
+[{ c: 3 }]
+output application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+---
+[{ d: 4 }]
+output multipart/form-data
+---
+{ e: 5 }`;
+  const blocks = splitMultiOutputScript(src);
+  assertEquals(
+    blocks.map((b) => b.format),
+    ['dw', 'ndjson', 'xlsx', 'xlsx', 'multipart'],
+  );
+});
