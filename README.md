@@ -1,342 +1,244 @@
 # DenoWeave
 
-[![Bun](https://img.shields.io/badge/Bun-1.4.5-f9f1e1?logo=bun&logoColor=000)](https://bun.sh/)
+[![Bun](https://img.shields.io/badge/Bun-1.4.5%2B-f9f1e1?logo=bun&logoColor=000)](https://bun.sh/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=fff)](https://www.typescriptlang.org/)
 [![CI](https://github.com/carlosxfelipe/denoweave/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosxfelipe/denoweave/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-360%20passing-brightgreen)](#tests)
+[![Tests](https://img.shields.io/badge/tests-383%20passing-brightgreen)](#tests--code-formatting)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-blue)](#supported-formats)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-> Independent implementation of a DataWeave-compatible runtime for **Bun**,
-> written from scratch in TypeScript.
+> Independent, zero-dependency **DataWeave** transformation runtime for **Bun**, written from scratch in TypeScript with **1:1 compatibility with MuleSoft DataWeave >= 2.13** as its guiding standard.
 
 > [!NOTE]
-> **Runtime Shift — From Deno to Bun:** Although the project retains the name
-> **DenoWeave**, the target runtime has been migrated from **Deno** to **Bun**
-> due to uncertainties surrounding the future of the Deno project following its
-> sale to Cloudflare. All commands, tests, tooling, and native runtime adapters
-> (such as `Bun.YAML`, `Bun.serve`, `Bun.Glob`, and `bun build --compile`) now
-> target **Bun** exclusively.
+> **Why "DenoWeave" on Bun?**
+> DenoWeave was originally created for Deno and keeps its name for continuity. Due to uncertainties surrounding the future of the Deno project after its sale to Cloudflare, the runtime was migrated exclusively to **Bun** (`v1.4.5+`). All commands, tests, tooling, and native runtime integrations (`Temporal`, `Bun.YAML`, `Bun.serve`, `Bun.Glob`, `Bun.CryptoHasher`, and `bun build --compile`) now run on Bun.
 
 ---
 
-## Requirements
+## Table of Contents
 
-- [Bun](https://bun.sh/) (v1.4.5 or newer) installed on your system.
-- [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=oven.bun-vscode)
-  (optional, for debugging in VS Code).
+- [What is DenoWeave?](#what-is-denoweave)
+- [Requirements & Setup](#requirements--setup)
+- [Three Ways to Use DenoWeave](#three-ways-to-use-denoweave)
+  - [1. Interactive Web Playground](#1-interactive-web-playground)
+  - [2. Command-Line Interface (CLI)](#2-command-line-interface-cli)
+  - [3. TypeScript / Bun Library](#3-typescript--bun-library)
+- [Learn by Example](#learn-by-example)
+- [Supported Language Features](#supported-language-features)
+- [Standard Library & Built-in Modules](#standard-library--built-in-modules)
+- [Supported Formats](#supported-formats)
+- [Smart Error Suggestions](#smart-error-suggestions)
+- [Running the `examples/` Directory](#running-the-examples-directory)
+- [Standalone Binary Compilation](#standalone-binary-compilation)
+- [Tests & Code Formatting](#tests--code-formatting)
+- [Architecture & Design Notes](#architecture--design-notes)
+- [Documentation](#documentation)
+- [VS Code Extension](#vs-code-extension)
+- [Disclaimer & License](#disclaimer--license)
 
 ---
 
-## Quick Start
+## What is DenoWeave?
 
-### Interactive Playground
+[DataWeave](https://docs.mulesoft.com/dataweave/latest/) is MuleSoft's functional expression language designed for querying and transforming structured data across formats (JSON, CSV, XML, YAML, and more).
 
-DenoWeave includes a built-in interactive web playground that lets you write
-transformations, edit payloads, and see the results live in your browser.
+DenoWeave implements a complete **Lexer → Parser → Evaluator → Format Adapters** pipeline in pure TypeScript with **zero external npm dependencies**. You can use it to:
 
-Run it locally:
+- **Learn and practice DataWeave >= 2.13** locally in a fast web playground or from the terminal — no JVM or Anypoint Studio required.
+- **Transform data from the CLI** in shell pipelines, scripts, or CI workflows.
+- **Embed a DataWeave engine** inside Bun / TypeScript applications (APIs, ETL flows, CLI tools) or compile it into a standalone executable binary.
+
+As defined in [AGENTS.md](./AGENTS.md), DenoWeave's engineering golden rule is **1:1 compatibility with MuleSoft DataWeave >= 2.13** for syntax, operator precedence, runtime semantics, pattern matching, date/time formatting, and standard library modules.
+
+---
+
+## Requirements & Setup
+
+- [Bun](https://bun.sh/) **v1.4.5 or newer**
+- [Bun for Visual Studio Code](https://marketplace.visualstudio.com/items?itemName=oven.bun-vscode) (optional, for VS Code debugging)
+
+Because DenoWeave has **zero npm dependencies**, there is no `npm install` or `bun install` step required to run it from source:
+
+```bash
+git clone https://github.com/carlosxfelipe/denoweave.git
+cd denoweave
+
+# Verify everything works
+bun test src/
+```
+
+---
+
+## Three Ways to Use DenoWeave
+
+### 1. Interactive Web Playground
+
+The fastest way to explore DataWeave is the built-in browser playground, which supports live evaluation, script formatting, multi-output scripts, and built-in examples.
 
 ```bash
 bun run playground
 ```
 
-This will start a local server at `http://localhost:8787/`. The playground
-features syntax highlighting, automatic evaluation, and a collection of built-in
-examples to help you get started.
+Open `http://localhost:8787/` in your browser, pick an example or paste your own input payload and `.dwl` script, and inspect the result in real time.
 
 ---
 
-### Command Line Usage
+### 2. Command-Line Interface (CLI)
 
-No install step needed — run directly from the source with Bun:
+Run inline expressions (`--expr`) or `.dwl` script files (`--script`) directly against piped `stdin` or input files (`--input`).
+
+**Transform JSON from `stdin`:**
 
 ```bash
 echo '[{"name":"alice","active":true},{"name":"bob","active":false}]' | \
-  bun run src/cli/main.ts \
+  bun run cli \
   --expr 'payload filter ($.active) map ((u) -> { name: upper(u.name) })'
 ```
 
 Output:
 
 ```json
-[{ "name": "ALICE" }]
+[
+  {
+    "name": "ALICE"
+  }
+]
 ```
 
-Or use a `.dwl` script file:
+**Transform CSV to XML:**
 
 ```bash
-bun run src/cli/main.ts \
-  --script transform.dwl \
-  --input data.json
+bun run cli \
+  --input examples/csv-to-xml/input.csv \
+  --script examples/csv-to-xml/transform.dwl \
+  --out xml
 ```
 
-Or use as a library in your Bun / TypeScript project:
+**Inject runtime variables (`--var`) and properties (`--props`):**
+
+```bash
+bun run cli \
+  --input examples/ecommerce/input.json \
+  --script examples/ecommerce/transform.dwl \
+  --props examples/ecommerce/app.properties \
+  --var 'region=south-america' \
+  --var 'agentId=worker-07'
+```
+
+Inside `.dwl` scripts, `--var` entries are read via `vars.region` and `--props` entries (or environment variables as fallback) are read via `p("store.id")`.
+
+**Main CLI flags:**
+
+| Flag          | Short | Argument     | Description                                                                                    |
+| :------------ | :---: | :----------- | :--------------------------------------------------------------------------------------------- |
+| `--input`     | `-i`  | `<file>`     | Input file path (omit or use `-` to read from `stdin`)                                         |
+| `--expr`      | `-e`  | `<expr>`     | Inline DataWeave expression                                                                    |
+| `--script`    | `-s`  | `<file>`     | `.dwl` script file path                                                                        |
+| `--in`        |       | `<format>`   | Input format (`json`, `csv`, `xml`, `yaml`, `ndjson`, `text`, `urlencoded`, `multipart`, `dw`) |
+| `--out`       | `-o`  | `<format>`   | Output format (same formats as `--in`; default: `json` or script `output` directive)           |
+| `--indent`    |       | `<n>`        | Indentation width for JSON / XML / DW output (default: `2`)                                    |
+| `--delimiter` |       | `<char>`     | CSV column delimiter (default: `,`)                                                            |
+| `--no-pretty` |       |              | Compact JSON output (disables indentation)                                                     |
+| `--var`       |       | `<key=val>`  | Inject a `vars` entry (repeatable; parses JSON literals or falls back to string)               |
+| `--props`     |       | `<file>`     | Load `.properties`, `.json`, or `.yaml` file for `p("key")`                                    |
+| `--target`    |       | `<idx:file>` | Route multi-output block `<idx>` (1-based) to `<file>` (repeatable)                            |
+| `--help`      | `-h`  |              | Show CLI help                                                                                  |
+| `--version`   | `-v`  |              | Show CLI version                                                                               |
+
+> [!NOTE]
+> File extensions `.json`, `.csv`, `.xml`, `.yaml`, and `.yml` are auto-detected for `--input`. For `ndjson`, `text`, `urlencoded`, `multipart`, or `dw`, pass `--in <format>` explicitly. Binary `xlsx` files are supported through the TypeScript API (`parseXLSX` / `toXLSX`) and the web playground rather than the text-based CLI.
+
+See [docs/cli.md](./docs/cli.md) for more CLI examples.
+
+---
+
+### 3. TypeScript / Bun Library
+
+Import `evaluate`, `parse`, `serialize`, and `splitMultiOutputScript` from `./src/mod.ts` (exported as `@denoweave/engine` in `package.json`):
 
 ```ts
-import { evaluate } from './src/mod.ts';
+import { evaluate, serialize } from './src/mod.ts';
 
-const result = evaluate(
-  `payload.users map ((u) -> { name: upper(u.name), active: u.enabled })`,
-  { payload: { users: [{ name: 'alice', enabled: true }] } },
-);
-// → [{ name: 'ALICE', active: true }]
+const script = `
+%dw 2.0
+output application/json
+---
+payload.users map ((u) -> {
+  name: upper(u.name),
+  active: u.enabled
+})
+`;
+
+const result = evaluate(script, {
+  payload: {
+    users: [
+      { name: 'alice', enabled: true },
+      { name: 'bob', enabled: false },
+    ],
+  },
+});
+
+console.log(serialize(result, 'json', { indent: 2 }));
 ```
 
-### Running the Examples
+Output:
 
-The project includes several practical use-cases in the `examples/` folder. Run
-them from the project root:
+```json
+[
+  {
+    "name": "ALICE",
+    "active": true
+  },
+  {
+    "name": "BOB",
+    "active": false
+  }
+]
+```
 
-- **JSON Transformation:** Load and transform a static file.
-  ```bash
-  bun run examples/json-to-json/run.ts
-  ```
-- **JSON to DataWeave Literal (`application/dw`):** Serialize data into native
-  DataWeave notation, useful for generating static configurations.
-  ```bash
-  bun run examples/json-to-dw/run.ts
-  ```
-- **Deep Descendant Selector (`..`):** Traverse deeply nested JSON to find
-  values.
-  ```bash
-  bun run examples/descendant-selector/run.ts
-  ```
-- **ISO 8601 Date Math:** Explore how the native Temporal API handles leap years
-  and periods.
-  ```bash
-  bun run examples/date-math/run.ts
-  ```
-- **Module System (import):** Import functions and variables from other `.dwl`
-  files.
-  ```bash
-  bun run examples/modules/run.ts
-  ```
-- **CSV to XML (CLI):** Transform CSV to XML directly via the CLI.
-  ```bash
-  bun run cli --script examples/csv-to-xml/transform.dwl --input examples/csv-to-xml/input.csv --out xml
-  ```
-- **YAML Kubernetes Pods:** Parse a K8s Deployment YAML and extract environment
-  variables.
-  ```bash
-  bun run examples/yaml-k8s-pod/run.ts
-  ```
-- **Error Handling:** Safely process a batch with malformed records using
-  `try()`.
-  ```bash
-  bun run examples/error-handling/run.ts
-  ```
-- **HTTP Server:** Transform incoming JSON payloads in real-time.
-  ```bash
-  bun run examples/http-server/server.ts
-  ```
-- **Connectors / ETL Flow:** Fetch and transform real data from an external API.
-  ```bash
-  bun run examples/connectors/flow.ts
-  ```
-- **Docs-as-Code Pipeline:** Orchestrate extraction, transformation, and
-  loading.
-  ```bash
-  bun run examples/pipeline/run.ts
-  ```
-- **NDJSON Logs Processing:** Parse and filter streaming log lines.
-  ```bash
-  bun run examples/ndjson-to-json/run.ts <<< "n"
-  ```
-- **Multipart Form Data:** Extract files and fields from a raw HTTP upload body.
-  ```bash
-  bun run examples/multipart-to-json/run.ts <<< "n"
-  ```
-- **URLEncoded Forms:** Parse x-www-form-urlencoded into deeply nested JSON
-  structures.
-  ```bash
-  bun run examples/urlencoded-to-json/run.ts <<< "n"
-  ```
-- **XLSX Aggregation:** Read Microsoft Excel binary sheets and perform grouping
-  and aggregations.
-  ```bash
-  bun run examples/xlsx-to-json/run.ts <<< "n"
-  ```
-- **Plain Text Splitting:** Split, map and reduce unstructured text reports into
-  objects.
-  ```bash
-  bun run examples/text-processing/run.ts <<< "n"
-  ```
-- **E-commerce Order Enrichment (CLI):** Enrich an order payload using `vars`,
-  `p()` properties, `expr?` existence checks and custom date parsing — all
-  features injected via CLI flags.
-  ```bash
-  bun run cli \
-    --input  examples/ecommerce/input.json \
-    --script examples/ecommerce/transform.dwl \
-    --props  examples/ecommerce/app.properties \
-    --var 'region=south-america' \
-    --var 'agentId=worker-07'
-  ```
-- **Multi-output Report:** Produce a JSON enriched list and a CSV export from
-  the same sales payload in a single `.dwl` script, using conditional fields and
-  multi-output blocks.
-  ```bash
-  bun run examples/multi-output/run.ts
-  ```
+See [docs/getting-started.md](./docs/getting-started.md) for setting up a separate Bun project with `@denoweave/engine`.
 
 ---
 
-## Why Bun? (Migration from Deno)
+## Learn by Example
 
-DenoWeave was originally built for Deno, and keeps its original name out of
-continuity. However, due to uncertainties around the future of the Deno project
-after its acquisition by Cloudflare, the runtime was migrated to **Bun** as the
-sole supported runtime.
+### Core Transformation: `fun`, `match`, `do`, and `map`
 
-Bun provides compelling native capabilities for a zero-dependency data
-transformation engine:
+Input `payload`:
 
-- **Native TypeScript Execution:** Runs `.ts` files and `tsconfig.json` path
-  aliases out of the box with zero build step.
-- **Built-in Standard Capabilities:** Provides native `Temporal`, `Bun.YAML`,
-  `Bun.serve`, `Bun.Glob`, and Web Streams (`CompressionStream` /
-  `DecompressionStream`) with **zero external npm dependencies**.
-- **Fast Startup & Single-Binary Compilation:** Instant CLI execution and
-  `bun build --compile` to package the entire engine into a standalone
-  executable for Linux, macOS, and Windows.
-
----
-
-## Supported Features
-
-DenoWeave implements a fully-featured parser and evaluator that supports modern
-DataWeave 2.x syntax:
-
-- **Core Types**: Strings, Numbers, Booleans, Null, Arrays, Objects.
-- **Dates & Math**: Native Temporal API support for ISO 8601 Date and Period
-  literals (`|2024-02-20|`, `|P1D|`) with full date/time math capabilities (e.g.
-  `|2024-02-28| + |P1D|`). Also supports custom date parsing and formatting via
-  `as Date {format: "dd/MM/yyyy"}`.
-- **Modules & Namespaces**: Full support for `import` statements (e.g.
-  `import * from dw::core::Strings`, `import sum from custom::Math`) and
-  encapsulated namespace resolution.
-- **Operations**: Arithmetic, logical with short-circuit evaluation (`and`,
-  `or`, `not`), comparisons, default (`default`), casting (`as`),
-  array/string/object concatenation (`++`), and range slicing (`to`).
-- **Object Properties**: Supports dynamic keys `(expr): value`, shorthand
-  `{ name }`, and conditional properties `(key: value) if (cond)`.
-- **Selectors**: Deep descendant selector (`..`) to traverse and query deeply
-  nested data structures, field existence operator (`expr?`) to check if a key
-  exists, optional chaining (`?.`) for safe navigation, and non-null assertion
-  (`!`) to enforce values.
-- **Context & Properties**: Injection of context variables (`vars.region`) and
-  properties (`p("store.id")`) via the CLI.
-- **Functions & Lambdas**: Named functions (`fun`), single-param lambdas
-  (`(x) -> x`), multi-param lambdas, anonymous lambdas (`$`, `$$`).
-- **Infix Higher-Order Functions**: `map`, `filter`, `reduce`, plus
-  DataWeave-style infix usage of `groupBy`, `orderBy`, `distinctBy`, `flatMap`,
-  `mapObject`, `filterObject` and `pluck`.
-- **Variables & Types**: Local variables (`var`), type hints (`type`).
-- **Pattern Matching**: `match` / `case` expressions including literal match,
-  type check (`case is Type`), and named capture with guards
-  (`case q if q > 100`).
-- **Scoping**: Local scope evaluation via `do { ... }` blocks.
-- **Control Flow & Error Handling**: `if / else` expressions and safe evaluation
-  using `try()`.
-- **Multi-output Scripts**: A single `.dwl` file can declare multiple
-  `output <mime> --- <body>` blocks, each with its own output format. The CLI
-  evaluates all blocks against the same input and prints each result separated
-  by a blank line.
-- **Smart Error Suggestions**: When an undefined variable is referenced, the
-  runtime computes the Levenshtein distance against all names visible in scope
-  (locals, `var` declarations, and the full stdlib) and suggests the closest
-  match — e.g. `Did you mean: "payload"?`.
-- **Utilities**: Built-in stdlib functions including advanced deep object
-  merging via `update`.
-
----
-
-## Compilation / Standalone Build
-
-You can compile DenoWeave into a single, self-contained executable binary that
-runs on target systems without Bun or Node.js installed.
-
-### Build for your current platform:
-
-```bash
-bun run compile
+```json
+{
+  "items": [
+    { "name": "Notebook", "qty": 1, "price": 999.99 },
+    { "name": "Mouse", "qty": 2, "price": 29.99 },
+    { "name": "Keyboard", "qty": 0, "price": 79.99 }
+  ]
+}
 ```
 
-This generates the executable binary at `build/denoweave` (or
-`build/denoweave.exe` on Windows).
-
-### Cross-compiling for other platforms:
-
-You can build for other target operating systems using Bun's `--target` flag:
-
-```bash
-# Target Linux (x64)
-bun build --compile --target=bun-linux-x64 src/cli/main.ts --outfile build/denoweave-linux
-
-# Target Windows (x64)
-bun build --compile --target=bun-windows-x64 src/cli/main.ts --outfile build/denoweave-win
-
-# Target macOS (Apple Silicon / M1/M2/M3)
-bun build --compile --target=bun-darwin-arm64 src/cli/main.ts --outfile build/denoweave-mac
-```
-
-### Running the binary:
-
-```bash
-./build/denoweave --script examples/json-to-json/transform.dwl --input examples/json-to-json/input.json
-```
-
----
-
-## CLI
-
-```bash
-# Filter active users from a JSON file
-bun run cli --input data.json \
-  --expr 'payload.users filter ((u) -> u.active)'
-
-# Transform CSV → JSON with upper() and if
-printf 'name,score\nAlice,95\nBob,72' | bun run cli \
-  --in csv --out json \
-  --expr 'payload map ((r) -> { name: upper(r.name), pass: if (r.score >= 80) true else false })'
-
-# CSV → XML
-bun run cli --input data.csv --out xml \
-  --expr 'groupBy(payload, (r) -> r.category)'
-
-# Run DSL script from a .dwl file
-bun run cli --script script.dwl --input data.json
-
-# Multi-output script (two formats from one file)
-bun run cli --script multi.dwl --input data.json
-```
-
----
-
-## DSL Example
+Script:
 
 ```dw
 %dw 2.0
 output application/json
 
 fun stockStatus(qty: Number) = qty match {
-    case 0            -> "OUT_OF_STOCK"
-    case q if q > 100 -> "BULK"
-    case q if q > 0   -> "AVAILABLE"
-    else              -> "UNKNOWN"
+  case 0            -> "OUT_OF_STOCK"
+  case q if q > 100 -> "BULK"
+  case q if q > 0   -> "AVAILABLE"
+  else              -> "UNKNOWN"
 }
 
 ---
 payload.items map (item, index) -> do {
-    var total = item.qty * item.price * 1.10
-    ---
-    {
-        position: index + 1,
-        product: item.name,
-        status: stockStatus(item.qty),
-        totalWithTax: round(total * 100) / 100
-    }
+  var total = item.qty * item.price * 1.10
+  ---
+  {
+    position: index + 1,
+    product: item.name,
+    status: stockStatus(item.qty),
+    totalWithTax: round(total * 100) / 100
+  }
 }
 ```
 
@@ -367,8 +269,7 @@ Output:
 
 ### Deep Descendant Selector (`..`)
 
-The `..` operator allows you to recursively extract all values matching a
-specific key from anywhere within a deeply nested JSON structure.
+Recursively extract every matching key at any nesting depth:
 
 ```dw
 %dw 2.0
@@ -406,13 +307,48 @@ Output:
 }
 ```
 
+### String Interpolation, Negative Indexing & Immutable `update`
+
+Input `payload`:
+
+```json
+{
+  "user": { "name": "Alice", "role": "admin" },
+  "tags": ["v1", "v2", "latest"]
+}
+```
+
+Script:
+
+```dw
+%dw 2.0
+output application/json
 ---
+{
+  greeting: "Hello, $(payload.user.name)!",
+  lastTag: payload.tags[-1],
+  updated: payload.user update {
+    case .role -> upper($)
+  }
+}
+```
 
-## Multi-output Scripts
+Output:
 
-A single `.dwl` file can produce multiple outputs in different formats. Declare
-several `output <mime> ---` blocks, each with its own body expression. All
-blocks share the same header declarations (`%dw`, `var`, `fun`, `type`).
+```json
+{
+  "greeting": "Hello, Alice!",
+  "lastTag": "latest",
+  "updated": {
+    "name": "Alice",
+    "role": "ADMIN"
+  }
+}
+```
+
+### Multi-output Scripts
+
+A single `.dwl` file can declare multiple `output <mime> ---` blocks sharing the same header declarations (`%dw`, `import`, `var`, `fun`, `type`):
 
 ```dw
 %dw 2.0
@@ -427,20 +363,31 @@ output application/csv
 items map ((item) -> { name: item.name, price: item.price })
 ```
 
+Given `items` with 3 entries (`Widget`, `Gadget`, `Doohickey`), running the script prints both blocks separated by a blank line:
+
 ```bash
 bun run cli --script report.dwl --input data.json
-# → {"total":3,"ids":[1,2,3]}
-#
-# name,price
-# Widget,9.99
-# Gadget,24.99
-# Doohickey,4.49
 ```
 
-### Routing outputs to files
+Output:
 
-You can map specific output blocks directly to files using the `--target` flag
-(format: `<block_index>:<file_path>`).
+```text
+{
+  "total": 3,
+  "ids": [
+    1,
+    2,
+    3
+  ]
+}
+
+name,price
+Widget,9.99
+Gadget,24.99
+Doohickey,4.49
+```
+
+You can also route individual blocks (1-based) to separate files with `--target <idx>:<file>` (any unmapped blocks print to `stdout`):
 
 ```bash
 bun run cli --script report.dwl --input data.json \
@@ -448,179 +395,271 @@ bun run cli --script report.dwl --input data.json \
   --target 2:report.csv
 ```
 
-Unmapped blocks are printed directly to the console (`stdout`).
+---
+
+## Supported Language Features
+
+DenoWeave implements modern DataWeave 2.x (`>= 2.13`) syntax and semantics:
+
+- **Core Types**: Strings (with `$(expr)` interpolation), Numbers, Booleans, `null`, Arrays, Objects, Regex literals (`/pattern/`), Dates, and Periods.
+- **Dates & Temporal Math**: Native `Temporal` support for ISO 8601 literals (`|2024-02-20|`, `|P1D|`), date/period arithmetic (`|2024-02-28| + |P1D|`), and custom format patterns (`as Date { format: "dd/MM/yyyy" }`, `as String { format: "yyyy-MM-dd'T'HH:mm:ss'Z'" }`).
+- **Modules & Imports**: `import * from ...`, `import fn from ...`, `import fn as alias from ...`, and namespace imports (`import dw::core::Strings`) for both built-in `dw::*` modules and external `.dwl` files (via filesystem or custom `moduleResolver`).
+- **Operators**: Arithmetic (`+`, `-`, `*`, `/`), short-circuit boolean logic (`and`, `or`, `not`), deep structural equality (`==`, `!=`) on objects, arrays, regexes, and temporal values, comparisons (`<`, `<=`, `>`, `>=`), `default`, type casting (`as`) and checking (`is`), concatenation (`++`), removal (`-`, `--`), ranges (`to`), `then` chaining, and immutable `update { case ... -> ... }`.
+- **Object & XML Construction**: Dynamic keys `(expr): value`, shorthand `{ name }`, dynamic expansion `{(expr)}`, conditional properties `(key: value) if (cond)`, duplicate key grouping, and XML attributes `tag @(attr: val): body`.
+- **Selectors & Null Safety**: Null-safe property navigation (accessing properties on `null` returns `null`), non-null assertion (`!`), field existence (`expr?`), deep descendant (`..`), multi-value (`.*`), XML attributes (`.@`), and negative indexing (`arr[-1]`).
+- **Functions, Lambdas & Scoping**: `fun` declarations (with optional type annotations & runtime validation), explicit lambdas (`(x, y) -> ...`), implicit placeholders (`$`, `$$`, `$$$`), `var`, `type` aliases (including constraints like `minLength` and `pattern`), `do { ... }` blocks, and `using (...)` expressions.
+- **Infix Higher-Order Operators**: `map`, `filter`, `reduce` (`(item, acc = init) -> ...`), `groupBy`, `orderBy` (e.g. `items orderBy -$.price`), `distinctBy`, `flatMap`, `mapObject` (`$`, `$$`, `$$$`), `filterObject`, and `pluck`.
+- **Pattern Matching**: `match` / `case` expressions with optional `else`, literal matching, type checks (`case s is String`), regex patterns, object/array/`[head ~ tail]` destructuring, and guards (`case q if q > 100`).
+- **Control Flow & Safe Evaluation**: `if / else` expressions and `try(() -> ...)`.
 
 ---
 
-## Smart Error Suggestions
+## Standard Library & Built-in Modules
 
-When an undefined variable is referenced, DenoWeave searches all names visible
-in the current scope (local `var`s, function params, and the full stdlib) and
-suggests the closest match using the Levenshtein algorithm:
+### Global (`dw::Core`) Functions (Selection)
 
-```
-# Script: payload.users map ((u) -> { name: u!.nme })
-#                                            ^
-# DenoWeave output:
-# RuntimeError: Value is null but asserted non-null (!)
+| Category        | Functions                                                                                                                                                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **String**      | `upper`, `lower`, `trim`, `trimLeft`, `trimRight`, `capitalize`, `splitBy`, `joinBy`, `replace`, `contains`, `startsWith`, `endsWith`, `padLeft`, `padRight`, `substring`, `indexOf`, `repeat`, `matches`, `scan`                                                                       |
+| **Array**       | `map`, `filter`, `reduce`, `flatMap`, `groupBy`, `orderBy`, `distinctBy`, `pluck`, `first`, `last`, `take`, `drop`, `chunk`, `reverse`, `flatten`, `deepFlatten`, `zip`, `contains`, `count`, `sum`, `avg`, `min`, `max`, `find`, `some`, `every`, `sumBy`, `maxBy`, `minBy`, `countBy` |
+| **Object**      | `keys`, `values`, `entries`, `fromEntries`, `merge`, `deepMerge`, `mapObject`, `filterObject`, `pick`, `omit`, `invert`, `update`                                                                                                                                                       |
+| **Math**        | `abs`, `ceil`, `floor`, `round`, `sqrt`, `pow`, `log10`, `mod`, `random`, `randomInt`, `minOf`, `maxOf`, `isDecimal`, `isInteger`, `PI`, `E`                                                                                                                                            |
+| **Type & Core** | `typeOf`, `sizeOf`, `isNull`, `isEmpty`, `now`, `uuid`, `p`, `try`, `log`, `read`, `write`, `readUrl`                                                                                                                                                                                   |
 
-# Script: paylaod.users map ...
-# DenoWeave output:
-# ReferenceError: Undefined variable: "paylaod". Did you mean: "payload"?
-```
+### Built-in Importable Modules (`dw::*`)
 
-Suggestions only appear when the edit distance is ≤ 3 to avoid noisy false
-positives.
-
----
-
-## Stdlib (Selection)
-
-| Category   | Functions                                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| **String** | `upper`, `lower`, `trim`, `split`, `join`, `replace`, `contains`, `startsWith`, `endsWith`, `padLeft`, `padRight`                     |
-| **Array**  | `map`, `filter`, `reduce`, `groupBy`, `orderBy`, `distinctBy`, `pluck`, `first`, `last`, `sum`, `avg`, `min`, `max`, `zip`, `flatten` |
-| **Object** | `keys`, `values`, `entries`, `merge`, `deepMerge`, `mapObject`, `filterObject`, `pick`, `omit`, `has`                                 |
-| **Math**   | `abs`, `ceil`, `floor`, `round`, `sqrt`, `pow`, `log`, `mod`                                                                          |
-| **Type**   | `typeOf`, `isNull`, `isEmpty`, `length`                                                                                               |
+| Module               | Sample Exports                                                                                                                                                                                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dw::core::Strings`  | `camelize`, `dasherize`, `underscore`, `substringBefore`, `substringAfter`, `substringBeforeLast`, `substringAfterLast`, `wrapWith`, `wrapIfMissing`, `unwrap`, `lines`, `words`, `countMatches`, `isAlpha`, `isNumeric`, `isAlphanumeric`, `isWhitespace`, `leftPad`, `rightPad`, `charCode`, `fromCharCode` |
+| `dw::core::Arrays`   | `splitAt`, `splitWhere`, `takeWhile`, `dropWhile`, `partition`, `slice`, `indexOf`, `divideBy`, `firstWith`, `countBy`, `every`, `some`, `sumBy`, `take`, `drop`                                                                                                                                              |
+| `dw::core::Objects`  | `entrySet`, `keySet`, `nameSet`, `valueSet`, `everyEntry`, `someEntry`, `takeWhile`, `divideBy`, `mergeWith`                                                                                                                                                                                                  |
+| `dw::core::Binaries` | `toBase64`, `fromBase64`, `toHex`, `fromHex`                                                                                                                                                                                                                                                                  |
+| `dw::core::URL`      | `encodeURI`, `decodeURI`, `encodeURIComponent`, `decodeURIComponent`                                                                                                                                                                                                                                          |
+| `dw::Crypto`         | `MD5`, `SHA1`, `SHA256`, `SHA512`, `hashWith`                                                                                                                                                                                                                                                                 |
 
 ---
 
 ## Supported Formats
 
-DenoWeave supports the same data formats as the official DataWeave playground.
-All adapters are implemented in pure TypeScript / Bun with **zero npm
-dependencies**.
+All format adapters are implemented in pure TypeScript / Bun with **zero npm dependencies**:
 
-| Format         | MIME type                                                           | Input | Output | Notes                                                        |
-| -------------- | ------------------------------------------------------------------- | :---: | :----: | ------------------------------------------------------------ |
-| **JSON**       | `application/json`                                                  |  ✅   |   ✅   | Default format                                               |
-| **CSV**        | `application/csv`                                                   |  ✅   |   ✅   | RFC 4180; configurable delimiter & quoting                   |
-| **XML**        | `application/xml`                                                   |  ✅   |   ✅   | Hand-written recursive-descent parser                        |
-| **YAML**       | `application/yaml`                                                  |  ✅   |   ✅   | Via Bun's native `Bun.YAML`                                  |
-| **NDJSON**     | `application/ndjson`                                                |  ✅   |   ✅   | One JSON value per line                                      |
-| **TEXT**       | `text/plain`                                                        |  ✅   |   ✅   | Raw string pass-through                                      |
-| **URLENCODED** | `application/x-www-form-urlencoded`                                 |  ✅   |   ✅   | Via native `URLSearchParams`                                 |
-| **MULTIPART**  | `multipart/form-data`                                               |  ✅   |   ✅   | RFC 2046; auto-detects boundary                              |
-| **DW**         | `application/dw`                                                    |  ✅   |   ✅   | DataWeave literal notation (unquoted keys, `\|date\|` pipes) |
-| **XLSX**       | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |  ✅   |   ✅   | Pure TS ZIP + ECMA-376; no native binaries                   |
+| Format         | MIME type                                                           | Input | Output | Notes                                                                     |
+| -------------- | ------------------------------------------------------------------- | :---: | :----: | ------------------------------------------------------------------------- |
+| **JSON**       | `application/json`                                                  |  ✅   |   ✅   | Default format                                                            |
+| **CSV**        | `application/csv`                                                   |  ✅   |   ✅   | RFC 4180; configurable delimiter & quoting                                |
+| **XML**        | `application/xml`                                                   |  ✅   |   ✅   | Hand-written recursive-descent parser + `@(...)` attributes               |
+| **YAML**       | `application/yaml`                                                  |  ✅   |   ✅   | Native `Bun.YAML` parser & serializer                                     |
+| **NDJSON**     | `application/ndjson`                                                |  ✅   |   ✅   | One JSON value per line                                                   |
+| **TEXT**       | `text/plain`                                                        |  ✅   |   ✅   | Raw string pass-through                                                   |
+| **URLENCODED** | `application/x-www-form-urlencoded`                                 |  ✅   |   ✅   | Native `URLSearchParams`                                                  |
+| **MULTIPART**  | `multipart/form-data`                                               |  ✅   |   ✅   | RFC 2046; auto-detects boundary                                           |
+| **DW**         | `application/dw`                                                    |  ✅   |   ✅   | DataWeave literal notation (unquoted keys, `\|date\|` pipes)              |
+| **XLSX**       | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |  ✅   |   ✅   | Pure TS ZIP (`CompressionStream`) + ECMA-376; TypeScript API & Playground |
 
 ---
 
-## Tests
+## Smart Error Suggestions
 
-The project includes a suite of **360 automated tests** covering the lexer,
-parser, evaluator, stdlib, CLI, and all data adapters.
+When an undefined variable is referenced, DenoWeave computes the Levenshtein edit distance against all names visible in the current scope (locals, `var`s, `fun`s, and the stdlib) and suggests the closest match when the distance is `≤ 3`:
 
-To run the tests:
+```text
+# Script: paylaod.users map ...
+ReferenceError: Undefined variable: "paylaod". Did you mean: "payload"?
+```
+
+Runtime errors also track source `[line:column]` coordinates — for example, when asserting non-null (`!`) on a `null` value:
+
+```text
+# Script: payload.users map ((u) -> { name: u!.name })   (when an element is null)
+[1:35] RuntimeError: Value is null but asserted non-null (!)
+```
+
+---
+
+## Running the `examples/` Directory
+
+The `examples/` directory contains runnable scripts and `.dwl` files covering common use cases. Run any of them from the repository root:
+
+- **JSON Transformation (`var`, `fun`, `match`, `do`):**
+  ```bash
+  bun run examples/json-to-json/run.ts
+  ```
+- **JSON to DataWeave Literal (`application/dw`):**
+  ```bash
+  bun run examples/json-to-dw/run.ts
+  ```
+- **Deep Descendant Selector (`..`):**
+  ```bash
+  bun run examples/descendant-selector/run.ts
+  ```
+- **ISO 8601 Date Math (`Temporal`):**
+  ```bash
+  bun run examples/date-math/run.ts
+  ```
+- **Module System (`import` from `.dwl` files):**
+  ```bash
+  bun run examples/modules/run.ts
+  ```
+- **CSV to XML (`groupBy`, `pluck`, `@(...)` XML attributes):**
+  ```bash
+  bun run examples/csv-to-xml/run.ts
+  ```
+- **YAML Kubernetes Pod Extraction:**
+  ```bash
+  bun run examples/yaml-k8s-pod/run.ts
+  ```
+- **Error Handling with `try()`:**
+  ```bash
+  bun run examples/error-handling/run.ts
+  ```
+- **Multi-output Report (JSON + CSV):**
+  ```bash
+  bun run examples/multi-output/run.ts
+  ```
+- **NDJSON Logs Processing:**
+  ```bash
+  bun run examples/ndjson-to-json/run.ts
+  ```
+- **Multipart Form Data:**
+  ```bash
+  bun run examples/multipart-to-json/run.ts
+  ```
+- **URLEncoded Forms:**
+  ```bash
+  bun run examples/urlencoded-to-json/run.ts
+  ```
+- **XLSX Aggregation (Binary Excel parsing):**
+  ```bash
+  bun run examples/xlsx-to-json/run.ts
+  ```
+- **Plain Text Processing:**
+  ```bash
+  bun run examples/text-processing/run.ts
+  ```
+- **HTTP Server (`Bun.serve` + `.dwl`):**
+  ```bash
+  bun run examples/http-server/server.ts
+  ```
+- **Connectors / ETL Flow (requires network access):**
+  ```bash
+  bun run examples/connectors/flow.ts
+  ```
+- **Docs-as-Code Pipeline (requires network access):**
+  ```bash
+  bun run examples/pipeline/run.ts
+  ```
+- **E-commerce Order Enrichment via CLI (`--props`, `--var`, `expr?`):**
+  ```bash
+  bun run cli \
+    --input  examples/ecommerce/input.json \
+    --script examples/ecommerce/transform.dwl \
+    --props  examples/ecommerce/app.properties \
+    --var 'region=south-america' \
+    --var 'agentId=worker-07'
+  ```
+
+> [!TIP]
+> File-based examples (`json-to-json`, `json-to-dw`, `csv-to-xml`, `yaml-k8s-pod`, `ndjson-to-json`, `multipart-to-json`, `urlencoded-to-json`, `xlsx-to-json`, `text-processing`) prompt interactively at the end asking whether you want to save the generated output file (`y/n`). Pipe `<<< "n"` if running them non-interactively.
+
+---
+
+## Standalone Binary Compilation
+
+You can compile the DenoWeave CLI into a single self-contained executable that runs without Bun or Node.js installed:
+
+```bash
+bun run compile
+./build/denoweave --script examples/json-to-json/transform.dwl --input examples/json-to-json/input.json
+```
+
+Cross-compile for other operating systems with Bun's `--target` flag:
+
+```bash
+# Linux (x64)
+bun build --compile --target=bun-linux-x64 src/cli/main.ts --outfile build/denoweave-linux
+
+# Windows (x64)
+bun build --compile --target=bun-windows-x64 src/cli/main.ts --outfile build/denoweave-win
+
+# macOS (Apple Silicon)
+bun build --compile --target=bun-darwin-arm64 src/cli/main.ts --outfile build/denoweave-mac
+```
+
+---
+
+## Tests & Code Formatting
+
+The repository includes **383 automated tests across 7 files** covering the lexer, parser, evaluator, stdlib, CLI, and all data adapters:
 
 ```bash
 bun test src/
 ```
 
-To run the tests in watch mode:
+Watch mode:
 
 ```bash
 bun run test:watch
 ```
 
-### Formatting (`.ts` & `.dwl`)
-
-DenoWeave uses Bun's native formatter (`bun fmt`, configured in
-[bunfig.toml](./bunfig.toml)) for TypeScript/JSON/Markdown and a built-in
-custom pretty-printer for DataWeave (`.dwl`) scripts (which preserves all
-comments, handles nested blocks, and correctly indents `if`/`else` and lambda
-continuations).
-
-To format **both** `.ts` and `.dwl` files at once:
+DenoWeave uses Bun's native formatter (`bun fmt`, configured in [bunfig.toml](./bunfig.toml)) for TypeScript/JSON/Markdown and a custom pretty-printer ([tools/fmt_dwl.ts](./tools/fmt_dwl.ts)) for `.dwl` scripts:
 
 ```bash
-bun run fmt
-```
+bun run fmt           # Format both .ts/.json/.md and .dwl files
+bun run fmt:check     # Check formatting without modifying files (used in CI)
 
-To check formatting across both `.ts` and `.dwl` without modifying files (useful
-in CI pipelines):
-
-```bash
-bun run fmt:check
-```
-
-You can also format or check each one individually:
-
-```bash
-bun run fmt:ts        # TypeScript / JS / JSON (via bunfig.toml)
+bun run fmt:ts        # Format TypeScript / JSON / Markdown only
 bun run fmt:ts:check
-bun run fmt:dwl       # DataWeave (.dwl) scripts only
+bun run fmt:dwl       # Format .dwl scripts only
 bun run fmt:dwl:check
 ```
 
 ---
 
-## Architecture
+## Architecture & Design Notes
 
-```
-DSL Code
+```text
+DSL Code (.dwl / --expr)
     ↓ Lexer          (src/lexer/)
 Tokens
     ↓ Parser         (src/parser/)
-AST
+AST                  (src/ast/)
     ↓ Evaluator      (src/evaluator/)
 Value
     ↓ Adapter        (src/adapters/)
 JSON / CSV / XML / YAML / NDJSON / TEXT / URLENCODED / MULTIPART / DW / XLSX
 ```
 
+- **Educational & Practical Focus:** DenoWeave is an independent, experimental project built as an accessible bridge for developers learning DataWeave and practicing data transformations in modern TypeScript environments.
+- **In-Memory Processing:** Payloads are currently loaded into memory, parsed into runtime values, and evaluated against the AST. This works fast for small-to-medium payloads within JavaScript runtime memory limits.
+- **Native Bun Execution:** Powered by Bun and JavaScriptCore, `.ts` files and `tsconfig.json` path aliases (`@denoweave/*`) run directly without a build step.
+- **Possible Future Evolution:** To handle very large streams in the future, adapters could adopt the Web Streams API for chunked processing, or the core evaluator could be ported to Zig/Rust and compiled to WebAssembly.
+
 ---
 
-## Architectural Notes
+## Documentation
 
-This is an independent, educational, and experimental project. It serves as an
-accessible bridge for developers who want to learn the DataWeave language and
-practice data transformation concepts, potentially preparing them for future
-work within the official MuleSoft ecosystem.
+Detailed guides are available in the `docs/` directory:
 
-Because of this scope, its architecture is designed for simplicity and modern
-web environments:
-
-- **In-Memory Processing:** DenoWeave currently loads the entire payload into
-  memory to build its Abstract Syntax Tree (AST) and evaluate the
-  transformation. This means it works exceptionally well for small to medium
-  payloads if you stay within JS runtime memory limits.
-- **Startup Time & Native Execution:** Powered by Bun and JavaScriptCore,
-  DenoWeave starts and executes `.ts` transformations directly without a build
-  step, and can be compiled into standalone executables with `bun build --compile`.
-- **Future Evolution (Streaming & Wasm):** To handle larger files in the future,
-  the data adapters could be refactored to use the Web Streams API to process
-  data chunk-by-chunk. Alternatively, the core evaluation engine could be ported
-  to Rust or Zig and compiled to WebAssembly (Wasm) for near-native speeds.
+- [Getting Started](./docs/getting-started.md) — Programmatic usage in a Bun project
+- [CLI Reference](./docs/cli.md) — Complete CLI flags and usage patterns
+- [Language Reference](./docs/language-reference.md) — Syntax, operators, selectors, and stdlib
+- [Formats and Adapters](./docs/formats-and-adapters.md) — Supported formats and multi-output scripts
+- [Examples](./docs/examples.md) — Self-contained TypeScript snippets
 
 ---
 
 ## VS Code Extension
 
-Note that using the official MuleSoft DataWeave extension in VS Code may cause
-some noise, such as false-positive linting errors and engine incompatibilities.
-Because of this, I created my own lightweight syntax highlighting extension for
-DenoWeave:
+Using the official MuleSoft DataWeave VS Code extension with DenoWeave scripts can produce false-positive linting diagnostics due to differences in local workspace resolution. A lightweight syntax-highlighting extension is available here:
 
-[DataWeave Syntax Extension](https://github.com/carlosxfelipe/dataweave-syntax-extension)
+- [DataWeave Syntax Extension](https://github.com/carlosxfelipe/dataweave-syntax-extension)
 
 ---
 
-## Disclaimer
+## Disclaimer & License
 
-DenoWeave is an independent, open-source project implemented from scratch in
-TypeScript/Bun with the sole purpose of interoperability and data compatibility. This project does not include or redistribute any proprietary
-code. Compatibility with many DataWeave features is a project goal, but full
-compatibility is not guaranteed.
+DenoWeave is an independent, open-source project implemented from scratch in TypeScript and Bun for educational and interoperability purposes. It does not include or redistribute any proprietary code. While 1:1 compatibility with DataWeave >= 2.13 is the project's guiding target, full compatibility across every edge case and MuleSoft-specific module is not guaranteed.
 
-_MuleSoft, Anypoint Platform, and DataWeave are registered trademarks of
-MuleSoft, LLC, a subsidiary of Salesforce, Inc. This project has no affiliation,
-sponsorship, association, or endorsement of any kind with MuleSoft or
-Salesforce._
+_MuleSoft, Anypoint Platform, and DataWeave are registered trademarks of MuleSoft, LLC, a subsidiary of Salesforce, Inc. This project has no affiliation, sponsorship, association, or endorsement of any kind with MuleSoft or Salesforce._
 
----
-
-## License
-
-MIT
+Licensed under the [MIT License](./LICENSE).
