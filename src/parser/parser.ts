@@ -107,7 +107,15 @@ export class Parser {
     });
     const declarations: AST.Declaration[] = [];
 
-    if (hasHeader) {
+    const isModuleOnly =
+      !hasHeader &&
+      (this.check(TokenType.PERCENT) ||
+        this.check(TokenType.VAR) ||
+        this.check(TokenType.FUN) ||
+        this.check(TokenType.TYPE) ||
+        this.check(TokenType.IMPORT));
+
+    if (hasHeader || isModuleOnly) {
       while (
         !this.check(TokenType.HEADER_SEPARATOR) &&
         !this.check(TokenType.EOF)
@@ -117,7 +125,7 @@ export class Parser {
           this.advance(); // consume %
           const directive = this.expect(TokenType.IDENT); // dw | input | output | ns | ...
           if (directive.value === 'dw') {
-            // %dw 2.0 — consume version token
+            // %dw 2.0 / 2.13 — consume version token
             this.advance();
           } else {
             // %input, %output, %ns, %function, etc. (DW 1.0 compatibility)
@@ -135,14 +143,23 @@ export class Parser {
         } else if (tok.type === TokenType.IMPORT) {
           declarations.push(this.parseImportDeclaration());
         } else if (tok.type === TokenType.IDENT && tok.value === 'input') {
-          // bare `input payload application/json` — DW 2.0 standalone syntax
+          // bare `input payload application/json` — DW 2.x standalone syntax
           this.advance(); // input
           this.consumeHeaderDirectiveTokens();
         } else {
           this.advance();
         }
       }
-      this.expect(TokenType.HEADER_SEPARATOR);
+      if (hasHeader) {
+        this.expect(TokenType.HEADER_SEPARATOR);
+      } else {
+        this.expect(TokenType.EOF);
+        return {
+          type: 'Program',
+          declarations,
+          body: { type: 'Literal', value: null, raw: 'null' },
+        };
+      }
     }
 
     const body = this.parseExpression();

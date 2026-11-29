@@ -12,7 +12,7 @@ var p = payload.parts
     bio: trim(p.bio.content default "")
   },
   avatar: {
-    provided: has(p, "avatar"),
+    provided: p.avatar?,
     contentType: p.avatar.headers."content-type" default "N/A"
   },
   metadata: {

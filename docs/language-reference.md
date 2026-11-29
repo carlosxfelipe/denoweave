@@ -137,8 +137,8 @@ in the current scope and suggests the closest match using the Levenshtein
 distance algorithm. Suggestions only appear when the edit distance is ≤ 3.
 
 ```
-// Script: payload.users map ((u) -> { name: u.nme })
-// RuntimeError: Cannot access property "nme" of null
+// Script: payload.users map ((u) -> { name: u!.nme })
+// RuntimeError: Value is null but asserted non-null (!)
 
 // Script: paylaod.users map ...
 // ReferenceError: Undefined variable: "paylaod". Did you mean: "payload"?

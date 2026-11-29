@@ -133,22 +133,34 @@ class Evaluator {
 
         if (Array.isArray(obj)) {
           if (Array.isArray(idx)) {
-            return idx.map((i) => (obj as Value[])[Number(i)] ?? null);
+            return idx.map((i) => {
+              const n = Number(i);
+              const resolved = n < 0 ? obj.length + n : n;
+              return (obj as Value[])[resolved] ?? null;
+            });
           }
           if (typeof idx !== 'number') {
             throw new RuntimeError(
               `Array index must be a number or array, got ${typeof idx}`,
             );
           }
-          return (obj as Value[])[idx] ?? null;
+          const resolved = idx < 0 ? obj.length + idx : idx;
+          return (obj as Value[])[resolved] ?? null;
         }
 
         if (typeof obj === 'string') {
           if (Array.isArray(idx)) {
-            return idx.map((i) => obj[Number(i)] ?? '').join('');
+            return idx
+              .map((i) => {
+                const n = Number(i);
+                const resolved = n < 0 ? obj.length + n : n;
+                return obj[resolved] ?? '';
+              })
+              .join('');
           }
           if (typeof idx === 'number') {
-            return obj[idx] ?? null;
+            const resolved = idx < 0 ? obj.length + idx : idx;
+            return obj[resolved] ?? null;
           }
           throw new RuntimeError(`String index must be a number or array`);
         }
@@ -1392,25 +1404,39 @@ class Evaluator {
     return new Date(shifted.toString() + 'Z');
   }
 
+  private formatDateParts(
+    fmt: string,
+    parts: {
+      yyyy: string;
+      MM: string;
+      dd: string;
+      HH: string;
+      mm: string;
+      ss: string;
+      SSS: string;
+    },
+  ): string {
+    return fmt.replace(
+      /'([^']*)'|(yyyy|MM|dd|HH|mm|SSS|ss)/g,
+      (_, literal: string | undefined, token: string | undefined) => {
+        if (literal !== undefined) return literal === '' ? "'" : literal;
+        return parts[token as keyof typeof parts] ?? '';
+      },
+    );
+  }
+
   private formatDate(date: Date, fmt: string): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     const pad3 = (n: number) => String(n).padStart(3, '0');
-    const yyyy = date.getFullYear();
-    const MM = pad(date.getMonth() + 1);
-    const dd = pad(date.getDate());
-    const HH = pad(date.getHours());
-    const mm = pad(date.getMinutes());
-    const ss = pad(date.getSeconds());
-    const SSS = pad3(date.getMilliseconds());
-
-    return fmt
-      .replace('yyyy', String(yyyy))
-      .replace('MM', MM)
-      .replace('dd', dd)
-      .replace('HH', HH)
-      .replace('mm', mm)
-      .replace('SSS', SSS)
-      .replace('ss', ss);
+    return this.formatDateParts(fmt, {
+      yyyy: String(date.getFullYear()),
+      MM: pad(date.getMonth() + 1),
+      dd: pad(date.getDate()),
+      HH: pad(date.getHours()),
+      mm: pad(date.getMinutes()),
+      ss: pad(date.getSeconds()),
+      SSS: pad3(date.getMilliseconds()),
+    });
   }
 
   /**
@@ -1420,21 +1446,21 @@ class Evaluator {
   private formatTemporalDate(val: unknown, fmt: string): string {
     // Extract fields via toString() — Temporal always produces ISO 8601
     const iso = String(val);
-    // ISO: yyyy-MM-ddTHH:mm:ss or yyyy-MM-dd
     const [datePart, timePart] = iso.split('T');
     const [yyyy, MM, dd] = (datePart ?? '').split('-');
     const [HH, mm, ssFull] = (timePart ?? '00:00:00').split(':');
     const [ss, msFull] = (ssFull ?? '00').split('.');
     const SSS = (msFull ?? '000').padStart(3, '0').slice(0, 3);
 
-    return fmt
-      .replace('yyyy', yyyy ?? '')
-      .replace('MM', (MM ?? '').padStart(2, '0'))
-      .replace('dd', (dd ?? '').padStart(2, '0'))
-      .replace('HH', (HH ?? '00').padStart(2, '0'))
-      .replace('mm', (mm ?? '00').padStart(2, '0'))
-      .replace('SSS', SSS)
-      .replace('ss', (ss ?? '00').padStart(2, '0'));
+    return this.formatDateParts(fmt, {
+      yyyy: yyyy ?? '',
+      MM: (MM ?? '').padStart(2, '0'),
+      dd: (dd ?? '').padStart(2, '0'),
+      HH: (HH ?? '00').padStart(2, '0'),
+      mm: (mm ?? '00').padStart(2, '0'),
+      ss: (ss ?? '00').padStart(2, '0'),
+      SSS,
+    });
   }
 
   /**

@@ -1,4 +1,5 @@
 %dw 2.0
+import take from dw::core::Arrays
 output application/json
 
 // Aggregate an XLSX sales report by region

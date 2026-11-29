@@ -459,10 +459,10 @@ in the current scope (local `var`s, function params, and the full stdlib) and
 suggests the closest match using the Levenshtein algorithm:
 
 ```
-# Script: payload.users map ((u) -> { name: u.nme })
-#                                              ^^^
+# Script: payload.users map ((u) -> { name: u!.nme })
+#                                            ^
 # DenoWeave output:
-# RuntimeError: Cannot access property "nme" of null
+# RuntimeError: Value is null but asserted non-null (!)
 
 # Script: paylaod.users map ...
 # DenoWeave output:

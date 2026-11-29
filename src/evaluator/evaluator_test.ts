@@ -1314,3 +1314,31 @@ test('Evaluator: using (...) inline local bindings (DW 2.x)', () => {
     [{ name: 'ANA', bonus: 100 }],
   );
 });
+
+test('Evaluator: %dw 2.13 header, module-only files, quoted date formats, and negative indexing', () => {
+  assertEquals(
+    evaluate('%dw 2.13\noutput application/json\n---\n[10, 20, 30][-1]'),
+    30,
+  );
+  assertEquals(evaluate('"hello"[-1]'), 'o');
+  assertEquals(evaluate('[10, 20, 30][-2]'), 20);
+  assertEquals(
+    evaluate(
+      `|2024-01-15T10:30:00| as String { format: "yyyy-MM-dd'T'HH:mm:ss'Z'" }`,
+    ),
+    '2024-01-15T10:30:00Z',
+  );
+  assertEquals(
+    evaluate(
+      `%dw 2.13
+import add from custom::lib
+---
+add(3, 4)`,
+      {},
+      {
+        moduleResolver: () => '%dw 2.13\nfun add(a, b) = a + b',
+      },
+    ),
+    7,
+  );
+});

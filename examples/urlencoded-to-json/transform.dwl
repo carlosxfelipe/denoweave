@@ -11,7 +11,7 @@ output application/json
   },
   order: {
     product: payload.product,
-    quantity: toNumber(payload.quantity default "1"),
+    quantity: (payload.quantity default "1") as Number,
     gift: payload.gift == "on"
   },
   tags: payload.tag default [],

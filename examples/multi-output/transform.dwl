@@ -1,9 +1,11 @@
 %dw 2.0
+import sumBy from dw::core::Arrays
+
 var sales = payload.sales
 
 fun total(items) = sumBy(items, (s) -> s.qty * s.price)
 fun badge(t) = if (t >= 1000) "GOLD" else if (t >= 500) "SILVER" else "BRONZE"
-fun topItem(items) = (orderBy(items, (s) -> s.qty * s.price, "desc"))[0]
+fun topItem(items) = (items orderBy -($.qty * $.price))[0]
 
 // ── Output 1: flat JSON with per-item enrichment ──────────────────────────────
 output application/json
