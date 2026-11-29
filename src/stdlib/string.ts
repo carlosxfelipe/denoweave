@@ -29,10 +29,27 @@ export const STRING_FUNCTIONS: Record<string, Value> = {
   endsWith: ((s: Value, suffix: Value): Value =>
     typeof s === 'string' ? s.endsWith(String(suffix)) : false) as DWFunction,
 
-  replace: ((s: Value, pattern: Value, replacement: Value): Value =>
-    typeof s === 'string'
-      ? s.replaceAll(String(pattern), String(replacement))
-      : s) as DWFunction,
+  replace: ((s: Value, pattern: Value, replacement: Value): Value => {
+    if (typeof s !== 'string') return s;
+    if (pattern instanceof RegExp) {
+      const flags = pattern.flags.includes('g')
+        ? pattern.flags
+        : pattern.flags + 'g';
+      return s.replace(new RegExp(pattern.source, flags), String(replacement));
+    }
+    return s.replaceAll(String(pattern), String(replacement));
+  }) as DWFunction,
+
+  splitBy: ((s: Value, delimiter: Value): Value => {
+    if (typeof s !== 'string') return [s];
+    if (delimiter instanceof RegExp) return s.split(delimiter) as Value[];
+    return s.split(String(delimiter)) as Value[];
+  }) as DWFunction,
+
+  joinBy: ((arr: Value, delimiter: Value): Value => {
+    if (!Array.isArray(arr)) return String(arr);
+    return (arr as Value[]).map(String).join(String(delimiter ?? ''));
+  }) as DWFunction,
 
   split: ((s: Value, delimiter: Value): Value =>
     typeof s === 'string'
@@ -73,15 +90,30 @@ export const STRING_FUNCTIONS: Record<string, Value> = {
   toString: ((v: Value): Value => String(v)) as DWFunction,
   toNumber: ((v: Value): Value => Number(v)) as DWFunction,
 
-  // Regex functions — pattern is passed as a plain string (e.g., "[a-z]+")
+  // Regex functions — accept either a /pattern/ literal (RegExp) or a string
   matches: ((s: Value, pattern: Value): Value => {
-    if (typeof s !== 'string' || typeof pattern !== 'string') return false;
+    if (typeof s !== 'string') return false;
+    if (pattern instanceof RegExp) {
+      return new RegExp(pattern.source, pattern.flags.replace('g', '')).test(s);
+    }
+    if (typeof pattern !== 'string') return false;
     return new RegExp(pattern).test(s);
   }) as DWFunction,
 
   scan: ((s: Value, pattern: Value): Value => {
-    if (typeof s !== 'string' || typeof pattern !== 'string') return [];
-    const matches = [...s.matchAll(new RegExp(pattern, 'g'))];
+    if (typeof s !== 'string') return [];
+    let re: RegExp;
+    if (pattern instanceof RegExp) {
+      const flags = pattern.flags.includes('g')
+        ? pattern.flags
+        : pattern.flags + 'g';
+      re = new RegExp(pattern.source, flags);
+    } else if (typeof pattern === 'string') {
+      re = new RegExp(pattern, 'g');
+    } else {
+      return [];
+    }
+    const matches = [...s.matchAll(re)];
     return matches.map((m) =>
       m.length > 1 ? [...m].slice(1) : m[0],
     ) as Value[];

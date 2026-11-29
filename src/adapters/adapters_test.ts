@@ -212,3 +212,28 @@ test('Integration: JSON → DSL groupBy → XML', () => {
   assertEquals(xml.includes('<fruit>'), true);
   assertEquals(xml.includes('<veggie>'), true);
 });
+
+test('Integration: XML → DSL .@ and .* selectors → JSON', () => {
+  const xmlInput = `
+    <catalog store="main">
+      <book id="b1"><title>DW Guide</title></book>
+      <book id="b2"><title>Bun Runtime</title></book>
+    </catalog>
+  `;
+  const payload = parseXML(xmlInput);
+  const result = evaluate(
+    `{
+      store: payload.@store,
+      attrs: payload.@,
+      ids: payload.*book.@id,
+      titles: payload.*book.title
+    }`,
+    { payload },
+  );
+  assertEquals(result, {
+    store: 'main',
+    attrs: { store: 'main' },
+    ids: ['b1', 'b2'],
+    titles: ['DW Guide', 'Bun Runtime'],
+  });
+});

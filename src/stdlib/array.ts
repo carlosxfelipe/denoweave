@@ -33,8 +33,8 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
     const f = asFunc('reduce', fn);
     if (a.length === 0) return initial ?? null;
     return initial !== undefined
-      ? a.reduce((acc, item) => f(acc, item), initial)
-      : a.slice(1).reduce((acc, item) => f(acc, item), a[0]);
+      ? a.reduce((acc, item) => f(item, acc), initial)
+      : a.slice(1).reduce((acc, item) => f(item, acc), a[0]);
   }) as DWFunction,
 
   flatMap: ((arr: Value, fn: Value): Value => {
@@ -103,7 +103,7 @@ export const ARRAY_FUNCTIONS: Record<string, Value> = {
   pluck: ((obj: Value, fn: Value): Value => {
     const f = asFunc('pluck', fn);
     if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-      return Object.entries(obj as DWObject).map(([k, v]) => f(v, k));
+      return Object.entries(obj as DWObject).map(([k, v], i) => f(v, k, i));
     }
     return [];
   }) as DWFunction,

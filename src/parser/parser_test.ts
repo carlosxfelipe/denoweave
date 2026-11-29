@@ -551,3 +551,20 @@ test('Parser: temporal literal', () => {
     assertEquals((prog.body.right as AST.TemporalLiteral).value, 'P1D');
   }
 });
+
+test('Parser: modern DW 2.x output directives with parameters and hyphenated MIME', () => {
+  const csvProg = Parser.fromSource(
+    '%dw 2.0\noutput application/csv header=false, separator=";"\n---\npayload',
+  ).parse();
+  assertEquals(csvProg.type, 'Program');
+
+  const ndjsonProg = Parser.fromSource(
+    '%dw 2.0\noutput application/x-ndjson\n---\npayload',
+  ).parse();
+  assertEquals(ndjsonProg.type, 'Program');
+
+  const shortProg = Parser.fromSource(
+    '%dw 2.0\noutput json\n---\npayload',
+  ).parse();
+  assertEquals(shortProg.type, 'Program');
+});

@@ -11,6 +11,8 @@ export class Lexer {
   private pos: number = 0; // current position (points to current char)
   private line: number = 1;
   private column: number = 1;
+  private interpStack: Array<{ quote: string; parenDepth: number }> = [];
+  private lastToken: Token | null = null;
 
   constructor(source: string) {
     this.source = source;
@@ -24,6 +26,7 @@ export class Lexer {
     let tok: Token;
     do {
       tok = this.nextToken();
+      this.lastToken = tok;
       tokens.push(tok);
     } while (tok.type !== TokenType.EOF);
     return tokens;
@@ -72,18 +75,48 @@ export class Lexer {
 
   private readString(line: number, col: number): Token {
     const quote = this.advance(); // consume opening quote
+    return this.readStringSegment(quote, line, col, true);
+  }
+
+  private readStringSegment(
+    quote: string,
+    line: number,
+    col: number,
+    isStart: boolean,
+  ): Token {
     let value = '';
     while (!this.isEOF() && this.peek() !== quote) {
+      if (this.peek() === '$' && this.peekAhead(1) === '(') {
+        this.advance(); // consume $
+        this.advance(); // consume (
+        this.interpStack.push({ quote, parenDepth: 1 });
+        return this.makeToken(
+          isStart ? TokenType.TEMPLATE_START : TokenType.TEMPLATE_MID,
+          value,
+          line,
+          col,
+        );
+      }
       if (this.peek() === '\\') {
         this.advance(); // skip backslash
         const escaped = this.advance();
         value += this.unescape(escaped);
       } else {
-        value += this.advance();
+        const ch = this.advance();
+        if (ch === '\n') {
+          this.line++;
+          this.column = 1;
+        }
+        value += ch;
       }
     }
     if (!this.isEOF()) this.advance(); // consume closing quote
-    return this.makeToken(TokenType.STRING, value, line, col);
+    return this.makeToken(
+      isStart ? TokenType.STRING : TokenType.TEMPLATE_END,
+      value,
+      line,
+      col,
+    );
   }
 
   private readIdentOrKeyword(line: number, col: number): Token {
@@ -110,6 +143,14 @@ export class Lexer {
           this.advance();
           return this.makeToken(TokenType.DOTDOT, '..', line, col);
         }
+        if (this.peek() === '@') {
+          this.advance();
+          return this.makeToken(TokenType.DOT_AT, '.@', line, col);
+        }
+        if (this.peek() === '*') {
+          this.advance();
+          return this.makeToken(TokenType.DOT_STAR, '.*', line, col);
+        }
         return this.makeToken(TokenType.DOT, '.', line, col);
       }
       case '%':
@@ -119,6 +160,10 @@ export class Lexer {
           this.advance();
           this.advance();
           return this.makeToken(TokenType.HEADER_SEPARATOR, '---', line, col);
+        }
+        if (this.peek() === '-') {
+          this.advance();
+          return this.makeToken(TokenType.MINUS_MINUS, '--', line, col);
         }
         if (this.peek() === '>') {
           this.advance();
@@ -197,6 +242,10 @@ export class Lexer {
       case '*':
         return this.makeToken(TokenType.STAR, '*', line, col);
       case '/':
+        if (this.canStartRegex(this.lastToken)) {
+          const regexTok = this.tryReadRegex(line, col);
+          if (regexTok) return regexTok;
+        }
         return this.makeToken(TokenType.SLASH, '/', line, col);
       case ':': {
         if (this.peek() === ':') {
@@ -210,8 +259,24 @@ export class Lexer {
       case ';':
         return this.makeToken(TokenType.SEMICOLON, ';', line, col);
       case '(':
+        if (this.interpStack.length > 0) {
+          this.interpStack[this.interpStack.length - 1].parenDepth++;
+        }
         return this.makeToken(TokenType.LPAREN, '(', line, col);
       case ')':
+        if (this.interpStack.length > 0) {
+          const top = this.interpStack[this.interpStack.length - 1];
+          top.parenDepth--;
+          if (top.parenDepth === 0) {
+            this.interpStack.pop();
+            return this.readStringSegment(
+              top.quote,
+              this.line,
+              this.column,
+              false,
+            );
+          }
+        }
         return this.makeToken(TokenType.RPAREN, ')', line, col);
       case '{':
         return this.makeToken(TokenType.LBRACE, '{', line, col);
@@ -228,6 +293,8 @@ export class Lexer {
         }
         return this.makeToken(TokenType.QUESTION, '?', line, col);
       }
+      case '~':
+        return this.makeToken(TokenType.TILDE, '~', line, col);
       default:
         return this.makeToken(TokenType.ILLEGAL, ch, line, col);
     }
@@ -332,5 +399,75 @@ export class Lexer {
     column: number,
   ): Token {
     return createToken(type, value, line, column);
+  }
+
+  private canStartRegex(prev: Token | null): boolean {
+    if (!prev) return true;
+    switch (prev.type) {
+      case TokenType.NUMBER:
+      case TokenType.STRING:
+      case TokenType.TEMPLATE_END:
+      case TokenType.BOOLEAN:
+      case TokenType.NULL:
+      case TokenType.DATE_LITERAL:
+      case TokenType.PERIOD_LITERAL:
+      case TokenType.REGEX:
+      case TokenType.DOLLAR:
+      case TokenType.DOUBLE_DOLLAR:
+      case TokenType.TRIPLE_DOLLAR:
+      case TokenType.RPAREN:
+      case TokenType.RBRACKET:
+      case TokenType.RBRACE:
+      case TokenType.BANG:
+      case TokenType.QUESTION:
+        return false;
+      case TokenType.IDENT:
+        return (
+          prev.value === 'matches' ||
+          prev.value === 'scan' ||
+          prev.value === 'find' ||
+          prev.value === 'splitBy'
+        );
+      default:
+        return true;
+    }
+  }
+
+  private tryReadRegex(line: number, col: number): Token | null {
+    const savedPos = this.pos;
+    const savedLine = this.line;
+    const savedCol = this.column;
+
+    let pattern = '';
+    let inCharClass = false;
+
+    while (!this.isEOF()) {
+      const ch = this.peek();
+      if (ch === '\n' || ch === '\r') {
+        break;
+      }
+      if (ch === '\\') {
+        pattern += this.advance();
+        if (!this.isEOF() && this.peek() !== '\n' && this.peek() !== '\r') {
+          pattern += this.advance();
+        }
+        continue;
+      }
+      if (ch === '[') {
+        inCharClass = true;
+      } else if (ch === ']' && inCharClass) {
+        inCharClass = false;
+      } else if (ch === '/' && !inCharClass) {
+        this.advance(); // consume closing /
+        return this.makeToken(TokenType.REGEX, pattern, line, col);
+      }
+      pattern += this.advance();
+    }
+
+    // No closing '/' found on the same line — backtrack and treat as SLASH
+    this.pos = savedPos;
+    this.line = savedLine;
+    this.column = savedCol;
+    return null;
   }
 }

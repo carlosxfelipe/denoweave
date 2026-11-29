@@ -34,9 +34,13 @@ test('Stdlib: replace', () => {
   );
 });
 
-test('Stdlib: split / join', () => {
+test('Stdlib: split / join and DW 2.x splitBy / joinBy', () => {
   assertEquals(evaluate('split("a,b,c", ",")'), ['a', 'b', 'c']);
   assertEquals(evaluate('join(["a","b","c"], "-")'), 'a-b-c');
+  assertEquals(evaluate('splitBy("a,b,c", ",")'), ['a', 'b', 'c']);
+  assertEquals(evaluate('joinBy(["a","b","c"], "-")'), 'a-b-c');
+  assertEquals(evaluate('"a,b,c" splitBy ","'), ['a', 'b', 'c']);
+  assertEquals(evaluate('["a","b","c"] joinBy "-"'), 'a-b-c');
 });
 
 test('Stdlib: substring / indexOf', () => {
@@ -249,10 +253,29 @@ test('Stdlib: has', () => {
 });
 
 test('Stdlib: mapObject', () => {
-  assertEquals(evaluate('mapObject({ a: 1, b: 2 }, (v) -> v * 10)'), {
-    a: 10,
-    b: 20,
-  });
+  assertEquals(
+    evaluate('mapObject({ a: 1, b: 2 }, (v, k) -> { (k): v * 10 })'),
+    {
+      a: 10,
+      b: 20,
+    },
+  );
+  assertEquals(
+    evaluate(
+      'mapObject({ a: 1, b: 2 }, (v, k, idx) -> if (v > 1) { (upper(k)): idx } else {})',
+    ),
+    { B: 1 },
+  );
+});
+
+test('Stdlib: pluck with $$$ index', () => {
+  assertEquals(
+    evaluate('{ a: 10, b: 20 } pluck { idx: $$$, key: $$, val: $ }'),
+    [
+      { idx: 0, key: 'a', val: 10 },
+      { idx: 1, key: 'b', val: 20 },
+    ],
+  );
 });
 
 test('Stdlib: filterObject', () => {

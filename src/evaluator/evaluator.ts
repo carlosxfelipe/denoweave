@@ -8,6 +8,7 @@ import {
   type Value,
 } from './environment.ts';
 import { STDLIB } from '../stdlib/index.ts';
+import { BUILTIN_MODULES } from '../stdlib/modules.ts';
 import { temporal } from './temporal.ts';
 
 // ── Runtime error ─────────────────────────────────────────────────────────────
@@ -91,6 +92,9 @@ class Evaluator {
         }
         return temporal.plainDateFrom(node.value);
 
+      case 'RegexLiteral':
+        return new RegExp(node.pattern, node.flags);
+
       case 'Identifier':
         return env.get(node.name);
 
@@ -105,6 +109,12 @@ class Evaluator {
         }
         if (node.isDeep) {
           return this.getDeepProperty(obj, node.property.name);
+        }
+        if (node.isAttr) {
+          return this.getAttrProperty(obj, node.property.name);
+        }
+        if (node.isMulti) {
+          return this.getMultiProperty(obj, node.property.name);
         }
         return this.getProperty(obj, node.property.name);
       }
@@ -160,7 +170,9 @@ class Evaluator {
         for (const prop of node.properties) {
           if (prop.type === 'Property') {
             let key: string;
-            if (prop.key.type === 'Identifier') {
+            if (prop.dynamic) {
+              key = String(this.eval(prop.key, env));
+            } else if (prop.key.type === 'Identifier') {
               key = prop.key.name;
             } else if (prop.key.type === 'Literal') {
               key = String(prop.key.value);
@@ -214,7 +226,16 @@ class Evaluator {
             if ((val === undefined || val === null) && p.defaultValue) {
               val = this.eval(p.defaultValue, capturedEnv);
             }
-            bindings[p.name] = val ?? null;
+            const resolved = val ?? null;
+            if (p.typeAnnotation) {
+              this.validateParamType(
+                resolved,
+                p.typeAnnotation,
+                p.name,
+                '<lambda>',
+              );
+            }
+            bindings[p.name] = resolved;
           });
           return this.eval(body, capturedEnv.extend(bindings));
         };
@@ -299,7 +320,7 @@ class Evaluator {
           }
         } else {
           return arr.slice(1).reduce((acc, item) => {
-            const extended = env.extend({ $: acc, $$: item });
+            const extended = env.extend({ $: item, $$: acc });
             return this.eval(node.lambda, extended);
           }, arr[0]);
         }
@@ -316,13 +337,14 @@ class Evaluator {
         if (node.lambda.type === 'ArrowFunction') {
           lambda = this.eval(node.lambda, env) as DWFunction;
         } else {
-          // Shorthand form: `payload groupBy $.category` — $ is the value,
-          // $$ is the index (arrays) or key (objects).
+          // Shorthand form: `payload groupBy $.category` — $ is value/item,
+          // $$ is index/key, $$$ is index (for object mappers).
           const lambdaNode = node.lambda;
           lambda = (...args: Value[]): Value => {
             const extended = env.extend({
               $: args[0] ?? null,
               $$: args[1] ?? null,
+              $$$: args[2] ?? null,
             });
             return this.eval(lambdaNode, extended);
           };
@@ -392,6 +414,15 @@ class Evaluator {
         return (right as DWFunction)(left);
       }
 
+      case 'ThenExpression': {
+        const left = this.eval(node.left, env);
+        if (node.lambda.type === 'ArrowFunction') {
+          const fn = this.eval(node.lambda, env) as DWFunction;
+          return fn(left);
+        }
+        return this.eval(node.lambda, env.extend({ $: left }));
+      }
+
       case 'DefaultExpression': {
         try {
           const val = this.eval(node.expression, env);
@@ -410,6 +441,24 @@ class Evaluator {
           ? (this.eval(node.properties, env) as DWObject)
           : undefined;
         return this.castValue(val, node.targetType, props);
+      }
+
+      case 'IsExpression': {
+        const val = this.eval(node.expression, env);
+        return this.matchesType(val, node.targetType);
+      }
+
+      case 'TemplateStringExpression': {
+        let out = '';
+        for (const part of node.parts) {
+          if (typeof part === 'string') {
+            out += part;
+          } else {
+            const val = this.eval(part, env);
+            out += String(this.castValue(val, 'String'));
+          }
+        }
+        return out;
       }
 
       case 'KeyExistenceExpression': {
@@ -481,6 +530,14 @@ class Evaluator {
         return this.eval(node.body, doEnv);
       }
 
+      case 'UsingExpression': {
+        const usingEnv = env.extend({});
+        for (const b of node.bindings) {
+          usingEnv.set(b.name, this.eval(b.value, usingEnv));
+        }
+        return this.eval(node.body, usingEnv);
+      }
+
       // ───────────────────────────────────────────────────────────────────────
       // match / case
       // ───────────────────────────────────────────────────────────────────────
@@ -489,57 +546,33 @@ class Evaluator {
         const subject = this.eval(node.subject, env);
 
         for (const arm of node.cases) {
-          let matched = false;
-          // For capture patterns, the binding is always available in guard + body
-          const captureBindings: Record<string, Value> =
-            arm.pattern.kind === 'capture'
-              ? { $: subject, [arm.pattern.name]: subject }
-              : { $: subject };
+          const matchedBindings = this.matchPattern(subject, arm.pattern, env);
+          if (matchedBindings === null) continue;
 
-          if (arm.pattern.kind === 'literal') {
-            const patternVal = this.eval(arm.pattern.value, env);
-            matched = subject === patternVal;
-          } else if (arm.pattern.kind === 'capture') {
-            matched = true; // capture always matches; guard narrows
-          } else if (arm.pattern.kind === 'type') {
-            switch (arm.pattern.typeName) {
-              case 'String':
-                matched = typeof subject === 'string';
-                break;
-              case 'Number':
-                matched = typeof subject === 'number';
-                break;
-              case 'Boolean':
-                matched = typeof subject === 'boolean';
-                break;
-              case 'Array':
-                matched = Array.isArray(subject);
-                break;
-              case 'Object':
-                matched =
-                  subject !== null &&
-                  typeof subject === 'object' &&
-                  !Array.isArray(subject);
-                break;
-              case 'Null':
-                matched = subject === null;
-                break;
-              default:
-                matched = false;
-            }
-          }
+          const armBindings: Record<string, Value> = {
+            $: subject,
+            ...matchedBindings,
+          };
 
-          if (matched) {
-            if (arm.guard) {
-              const guardEnv = env.extend(captureBindings);
-              if (!this.eval(arm.guard, guardEnv)) continue;
-            }
-            return this.eval(arm.body, env.extend(captureBindings));
+          if (arm.guard) {
+            const guardEnv = env.extend(armBindings);
+            if (!this.eval(arm.guard, guardEnv)) continue;
           }
+          return this.eval(arm.body, env.extend(armBindings));
         }
 
-        // No case matched — evaluate else body
-        return this.eval(node.elseBody, env.extend({ $: subject }));
+        // No case matched — evaluate else body or return null (DW 2.x)
+        return node.elseBody
+          ? this.eval(node.elseBody, env.extend({ $: subject }))
+          : null;
+      }
+
+      case 'UpdateExpression': {
+        let current = this.eval(node.target, env);
+        for (const uc of node.cases) {
+          current = this.applyUpdateCase(current, uc, env);
+        }
+        return current;
       }
     }
   }
@@ -564,14 +597,48 @@ class Evaluator {
       // Array selector: arr.name → arr.map(item => item.name)
       return (obj as Value[]).map((item) => {
         if (item && typeof item === 'object' && !Array.isArray(item)) {
-          return (item as DWObject)[name] ?? null;
+          return this.getProperty(item, name);
         }
         return null;
       });
     }
 
+    if (obj instanceof Date) {
+      switch (name) {
+        case 'year':
+          return obj.getFullYear();
+        case 'month':
+          return obj.getMonth() + 1;
+        case 'day':
+          return obj.getDate();
+        case 'hour':
+          return obj.getHours();
+        case 'minute':
+          return obj.getMinutes();
+        case 'second':
+          return obj.getSeconds();
+        case 'millisecond':
+          return obj.getMilliseconds();
+        default:
+          return null;
+      }
+    }
+
     if (typeof obj === 'object') {
-      return (obj as DWObject)[name] ?? null;
+      const dict = obj as DWObject;
+      if (name in dict) return dict[name] ?? null;
+      // XML element child lookup (from parseXML)
+      if (
+        typeof dict['_tag'] === 'string' &&
+        Array.isArray(dict['_children'])
+      ) {
+        const match = (dict['_children'] as DWObject[]).find(
+          (c) => c['_tag'] === name,
+        );
+        if (!match) return null;
+        return this.unwrapXmlLeaf(match);
+      }
+      return null;
     }
 
     if (typeof obj === 'string' && name === 'length') {
@@ -609,6 +676,129 @@ class Evaluator {
     return results;
   }
 
+  private unwrapXmlLeaf(el: DWObject): Value {
+    const children = el['_children'];
+    const attrs = el['_attrs'];
+    if (
+      Array.isArray(children) &&
+      children.length === 0 &&
+      attrs &&
+      typeof attrs === 'object' &&
+      Object.keys(attrs).length === 0
+    ) {
+      return (el['_text'] as string) ?? '';
+    }
+    return el;
+  }
+
+  /** XML attribute selector (`.@` or `.@attr`). */
+  private getAttrProperty(obj: Value, name: string): Value {
+    if (obj === null || obj === undefined) return null;
+    if (Array.isArray(obj)) {
+      return (obj as Value[]).map((item) => this.getAttrProperty(item, name));
+    }
+    if (typeof obj !== 'object') return null;
+
+    const dict = obj as DWObject;
+    if (dict['_attrs'] && typeof dict['_attrs'] === 'object') {
+      const attrs = dict['_attrs'] as DWObject;
+      return name === '' ? { ...attrs } : (attrs[name] ?? null);
+    }
+
+    if (name === '') {
+      const out: DWObject = {};
+      for (const [k, v] of Object.entries(dict)) {
+        if (k.startsWith('@')) out[k.slice(1)] = v;
+      }
+      return out;
+    }
+    return dict[`@${name}`] ?? dict[name] ?? null;
+  }
+
+  /** Multi-value selector (`.*tag`). */
+  private getMultiProperty(obj: Value, name: string): Value[] {
+    if (obj === null || obj === undefined) return [];
+    if (Array.isArray(obj)) {
+      return (obj as Value[]).flatMap((item) =>
+        this.getMultiProperty(item, name),
+      );
+    }
+    if (typeof obj !== 'object') return [];
+
+    const dict = obj as DWObject;
+    if (typeof dict['_tag'] === 'string' && Array.isArray(dict['_children'])) {
+      return (dict['_children'] as DWObject[])
+        .filter((c) => c['_tag'] === name)
+        .map((c) => this.unwrapXmlLeaf(c));
+    }
+
+    if (name in dict) {
+      const v = dict[name];
+      return Array.isArray(v) ? (v as Value[]) : [v];
+    }
+    return [];
+  }
+
+  /** Immutable update for `target update { case ... -> ... }`. */
+  private applyUpdateCase(
+    target: Value,
+    uc: AST.UpdateCase,
+    env: Environment,
+  ): Value {
+    const resolvedSegments = uc.path.map((seg) =>
+      seg.kind === 'key'
+        ? { kind: 'key' as const, name: seg.name }
+        : { kind: 'index' as const, index: Number(this.eval(seg.index, env)) },
+    );
+
+    const updateAt = (current: Value, depth: number): Value => {
+      if (depth === resolvedSegments.length) {
+        const bindings: Record<string, Value> = uc.bindingName
+          ? { $: current, [uc.bindingName]: current }
+          : { $: current };
+        const armEnv = env.extend(bindings);
+        if (uc.guard && !this.eval(uc.guard, armEnv)) {
+          return current;
+        }
+        return this.eval(uc.value, armEnv);
+      }
+
+      const seg = resolvedSegments[depth];
+      if (seg.kind === 'key') {
+        const isObj =
+          current !== null &&
+          typeof current === 'object' &&
+          !Array.isArray(current);
+        if (!isObj) return current;
+
+        const dict = current as DWObject;
+        const exists = Object.prototype.hasOwnProperty.call(dict, seg.name);
+        if (!exists && !uc.upsert) return current;
+
+        const nextChild = exists
+          ? dict[seg.name]
+          : depth === resolvedSegments.length - 1
+            ? null
+            : {};
+        const updatedChild = updateAt(nextChild, depth + 1);
+        if (exists && updatedChild === dict[seg.name]) return current;
+        return { ...dict, [seg.name]: updatedChild };
+      } else {
+        if (!Array.isArray(current)) return current;
+        const arr = current as Value[];
+        const idx = seg.index;
+        if (Number.isNaN(idx) || idx < 0 || idx >= arr.length) return current;
+        const updatedChild = updateAt(arr[idx], depth + 1);
+        if (updatedChild === arr[idx]) return current;
+        const copy = [...arr];
+        copy[idx] = updatedChild;
+        return copy;
+      }
+    };
+
+    return updateAt(target, 0);
+  }
+
   // ── Duplicate key helper ──────────────────────────────────────────────────
 
   /**
@@ -641,6 +831,12 @@ class Evaluator {
       case '+': {
         // Temporal Math
         if (temporal.isAvailable()) {
+          if (left instanceof Date && temporal.isDuration(right)) {
+            return this.shiftDateByDuration(left, right, false);
+          }
+          if (temporal.isDuration(left) && right instanceof Date) {
+            return this.shiftDateByDuration(right, left, false);
+          }
           const isTempLeft = temporal.isTemporal(left);
           const isTempRight = temporal.isTemporal(right);
 
@@ -672,8 +868,30 @@ class Evaluator {
         }
         return String(left) + String(right);
       case '-': {
+        // Array item removal: [1, 2, 3] - 2 → [1, 3]
+        if (Array.isArray(left)) {
+          return (left as Value[]).filter((el) => !this.areEqual(el, right));
+        }
+        // Object key removal: { a: 1, b: 2 } - "a" → { b: 2 }
+        if (
+          left !== null &&
+          typeof left === 'object' &&
+          !(left instanceof Date) &&
+          !(left instanceof RegExp) &&
+          !temporal.isTemporal(left)
+        ) {
+          const removeKey = String(right);
+          const out: DWObject = {};
+          for (const [k, v] of Object.entries(left as DWObject)) {
+            if (k !== removeKey) out[k] = v;
+          }
+          return out;
+        }
         // Temporal Math
         if (temporal.isAvailable()) {
+          if (left instanceof Date && temporal.isDuration(right)) {
+            return this.shiftDateByDuration(left, right, true);
+          }
           const isTempLeft = temporal.isTemporal(left);
           const isTempRight = temporal.isTemporal(right);
 
@@ -683,6 +901,48 @@ class Evaluator {
         }
         return (left as number) - (right as number);
       }
+      case '--': {
+        if (Array.isArray(left) && Array.isArray(right)) {
+          const toRemove = right as Value[];
+          return (left as Value[]).filter(
+            (el) => !toRemove.some((r) => this.areEqual(el, r)),
+          );
+        }
+        if (
+          left !== null &&
+          typeof left === 'object' &&
+          !Array.isArray(left) &&
+          !(left instanceof Date) &&
+          !(left instanceof RegExp) &&
+          !temporal.isTemporal(left)
+        ) {
+          const objLeft = left as DWObject;
+          const out: DWObject = {};
+          if (Array.isArray(right)) {
+            const keys = new Set((right as Value[]).map(String));
+            for (const [k, v] of Object.entries(objLeft)) {
+              if (!keys.has(k)) out[k] = v;
+            }
+            return out;
+          }
+          if (right !== null && typeof right === 'object') {
+            const objRight = right as DWObject;
+            for (const [k, v] of Object.entries(objLeft)) {
+              if (
+                Object.prototype.hasOwnProperty.call(objRight, k) &&
+                this.areEqual(v, objRight[k])
+              ) {
+                continue;
+              }
+              out[k] = v;
+            }
+            return out;
+          }
+        }
+        throw new RuntimeError(
+          `Cannot perform -- on ${typeof left} and ${typeof right}`,
+        );
+      }
       case '*':
         return (left as number) * (right as number);
       case '/': {
@@ -690,11 +950,11 @@ class Evaluator {
         return (left as number) / (right as number);
       }
 
-      // Equality (uses ===)
+      // Structural equality (DW 2.x)
       case '==':
-        return left === right;
+        return this.areEqual(left, right);
       case '!=':
-        return left !== right;
+        return !this.areEqual(left, right);
 
       // Comparison
       case '<':
@@ -755,6 +1015,7 @@ class Evaluator {
         return this.formatDate(val, fmt);
       }
       if (val instanceof Date) return val.toISOString();
+      if (val instanceof RegExp) return `/${val.source}/`;
       // Temporal objects with optional format
       if (temporal.isTemporal(val)) {
         if (props?.format) {
@@ -864,6 +1125,145 @@ class Evaluator {
   }
 
   /**
+   * Match a runtime value against a DataWeave pattern (literal, type, regex,
+   * capture, object destructuring, or array/[head ~ tail] destructuring).
+   * Returns bound variables on match, or null if the pattern fails.
+   */
+  private matchPattern(
+    value: Value,
+    pattern: AST.MatchPattern,
+    env: Environment,
+  ): Record<string, Value> | null {
+    switch (pattern.kind) {
+      case 'literal': {
+        const patternVal = this.eval(pattern.value, env);
+        return this.areEqual(value, patternVal) ? {} : null;
+      }
+      case 'capture':
+        return { [pattern.name]: value };
+      case 'type': {
+        if (!this.matchesType(value, pattern.typeName)) return null;
+        return pattern.name ? { [pattern.name]: value } : {};
+      }
+      case 'regex': {
+        if (typeof value !== 'string') return null;
+        const m = value.match(new RegExp(pattern.pattern));
+        if (!m) return null;
+        const captures = Array.from(m);
+        return pattern.name
+          ? { $: captures, [pattern.name]: captures }
+          : { $: captures };
+      }
+      case 'object': {
+        if (
+          value === null ||
+          typeof value !== 'object' ||
+          Array.isArray(value) ||
+          value instanceof Date ||
+          value instanceof RegExp ||
+          temporal.isTemporal(value)
+        ) {
+          return null;
+        }
+        const dict = value as DWObject;
+        const bindings: Record<string, Value> = {};
+        for (const { key, subpattern } of pattern.fields) {
+          if (!Object.prototype.hasOwnProperty.call(dict, key)) return null;
+          const sub = this.matchPattern(dict[key], subpattern, env);
+          if (sub === null) return null;
+          Object.assign(bindings, sub);
+        }
+        return bindings;
+      }
+      case 'array': {
+        if (!Array.isArray(value)) return null;
+        const arr = value as Value[];
+        if (pattern.tailName !== undefined) {
+          if (arr.length < pattern.elements.length) return null;
+        } else if (arr.length !== pattern.elements.length) {
+          return null;
+        }
+        const bindings: Record<string, Value> = {};
+        for (let i = 0; i < pattern.elements.length; i++) {
+          const sub = this.matchPattern(arr[i], pattern.elements[i], env);
+          if (sub === null) return null;
+          Object.assign(bindings, sub);
+        }
+        if (pattern.tailName !== undefined) {
+          bindings[pattern.tailName] = arr.slice(pattern.elements.length);
+        }
+        return bindings;
+      }
+      case 'else':
+        return {};
+    }
+  }
+
+  /**
+   * Check whether a runtime value matches a built-in or declared DataWeave type
+   * (used by both `expr is Type` and `match { case is Type -> ... }`).
+   */
+  private matchesType(val: Value, typeName: string): boolean {
+    if (this.typeRegistry.has(typeName)) {
+      const { baseType, constraintsChain } = this.resolveType(typeName);
+      if (!this.matchesType(val, baseType)) return false;
+      for (const constraints of constraintsChain) {
+        try {
+          this.validateConstraints(val, constraints, typeName);
+        } catch {
+          return false;
+        }
+      }
+      return true;
+    }
+    return this.matchesBaseType(val, typeName) === true;
+  }
+
+  /**
+   * Deep structural equality (objects, arrays, Date, Temporal, primitives).
+   */
+  private areEqual(a: Value, b: Value): boolean {
+    if (a === b) return true;
+    if (a === null || b === null || a === undefined || b === undefined) {
+      return false;
+    }
+    if (a instanceof Date && b instanceof Date) {
+      return a.getTime() === b.getTime();
+    }
+    if (a instanceof RegExp && b instanceof RegExp) {
+      return a.source === b.source && a.flags === b.flags;
+    }
+    if (temporal.isTemporal(a) && temporal.isTemporal(b)) {
+      return a.toString() === b.toString();
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (a.length !== b.length) return false;
+      for (let i = 0; i < a.length; i++) {
+        if (!this.areEqual(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    if (
+      typeof a === 'object' &&
+      typeof b === 'object' &&
+      !Array.isArray(a) &&
+      !Array.isArray(b)
+    ) {
+      const objA = a as DWObject;
+      const objB = b as DWObject;
+      const keysA = Object.keys(objA);
+      const keysB = Object.keys(objB);
+      if (keysA.length !== keysB.length) return false;
+      for (const k of keysA) {
+        if (!Object.prototype.hasOwnProperty.call(objB, k)) return false;
+        if (!this.areEqual(objA[k], objB[k])) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Check a value against a built-in base type name.
    * Returns null for unknown type names (no check possible).
    */
@@ -878,9 +1278,33 @@ class Evaluator {
       case 'Array':
         return Array.isArray(val);
       case 'Object':
-        return val !== null && typeof val === 'object' && !Array.isArray(val);
+        return (
+          val !== null &&
+          typeof val === 'object' &&
+          !Array.isArray(val) &&
+          !(val instanceof Date) &&
+          !(val instanceof RegExp) &&
+          !temporal.isTemporal(val)
+        );
+      case 'Regex':
+        return val instanceof RegExp;
       case 'Null':
         return val === null;
+      case 'Function':
+        return typeof val === 'function';
+      case 'Period':
+      case 'Duration':
+        return temporal.isDuration(val);
+      case 'Date':
+      case 'DateTime':
+      case 'LocalDate':
+      case 'LocalDateTime':
+      case 'Time':
+      case 'LocalTime':
+        return (
+          val instanceof Date ||
+          (temporal.isTemporal(val) && !temporal.isDuration(val))
+        );
       case 'Any':
         return true;
       default:
@@ -955,6 +1379,17 @@ class Evaluator {
           break;
       }
     }
+  }
+
+  private shiftDateByDuration(
+    date: Date,
+    duration: import('./temporal.ts').Duration,
+    subtract: boolean,
+  ): Date {
+    const iso = date.toISOString().slice(0, 23);
+    const pdt = temporal.plainDateTimeFrom(iso);
+    const shifted = subtract ? pdt.subtract(duration) : pdt.add(duration);
+    return new Date(shifted.toString() + 'Z');
   }
 
   private formatDate(date: Date, fmt: string): string {
@@ -1127,9 +1562,24 @@ export function evaluate(
           evaluator.registerType(decl.name, decl.baseType, constraints);
         }
       } else if (decl.type === 'ImportDeclaration') {
-        let modSrc = '';
+        const modExports: Record<string, Value> = {};
+        let isBuiltin = false;
+        let modSrc: string | null = null;
+
         if (options.moduleResolver) {
-          modSrc = options.moduleResolver(decl.moduleName);
+          try {
+            modSrc = options.moduleResolver(decl.moduleName);
+          } catch (e) {
+            if (decl.moduleName in BUILTIN_MODULES) {
+              isBuiltin = true;
+              Object.assign(modExports, BUILTIN_MODULES[decl.moduleName]);
+            } else {
+              throw e;
+            }
+          }
+        } else if (decl.moduleName in BUILTIN_MODULES) {
+          isBuiltin = true;
+          Object.assign(modExports, BUILTIN_MODULES[decl.moduleName]);
         } else {
           // Default resolver using filesystem
           const path = decl.moduleName.replace(/::/g, '/') + '.dwl';
@@ -1144,39 +1594,37 @@ export function evaluate(
           }
         }
 
-        const modAst = Parser.fromSource(modSrc).parse();
-        const modEnv = new Environment(null, { ...STDLIB });
-        if (modAst.declarations) {
-          evalDeclarations(modAst.declarations, modEnv, evaluator, options);
+        if (modSrc !== null) {
+          const modAst = Parser.fromSource(modSrc).parse();
+          const modEnv = new Environment(null, { ...STDLIB });
+          if (modAst.declarations) {
+            evalDeclarations(modAst.declarations, modEnv, evaluator, options);
+          }
+          for (const [key, value] of Object.entries(modEnv.exportStore())) {
+            if (!(key in STDLIB)) {
+              modExports[key] = value;
+            }
+          }
         }
 
         if (decl.imports === '*') {
-          for (const [key, value] of Object.entries(modEnv.exportStore())) {
-            // Don't leak stdlib
-            if (!(key in STDLIB)) {
+          for (const [key, value] of Object.entries(modExports)) {
+            if (!isBuiltin || !(key in STDLIB)) {
               env.set(key, value);
             }
           }
         } else if (decl.imports === 'namespace') {
           const modNameParts = decl.moduleName.split('::');
           const localName = modNameParts[modNameParts.length - 1];
-          const nsObject: DWObject = {};
-          for (const [key, value] of Object.entries(modEnv.exportStore())) {
-            if (!(key in STDLIB)) {
-              nsObject[key] = value;
-            }
-          }
-          env.set(localName, nsObject);
+          env.set(localName, modExports);
         } else {
           for (const imp of decl.imports) {
-            try {
-              const val = modEnv.get(imp.name);
-              env.set(imp.alias || imp.name, val);
-            } catch {
+            if (!(imp.name in modExports)) {
               throw new Error(
                 `Module ${decl.moduleName} does not export ${imp.name}`,
               );
             }
+            env.set(imp.alias || imp.name, modExports[imp.name]);
           }
         }
       }

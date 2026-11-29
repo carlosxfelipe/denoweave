@@ -120,32 +120,12 @@ export class Parser {
             // %dw 2.0 — consume version token
             this.advance();
           } else {
-            // %input, %output, %ns, %function, etc.
-            // Consume all tokens until the next header-level keyword or separator
-            while (
-              !this.check(TokenType.EOF) &&
-              !this.check(TokenType.HEADER_SEPARATOR) &&
-              !this.check(TokenType.PERCENT) &&
-              !this.check(TokenType.VAR) &&
-              !this.check(TokenType.FUN) &&
-              !this.check(TokenType.TYPE) &&
-              !this.check(TokenType.IMPORT)
-            ) {
-              const cur = this.peek();
-              if (
-                cur.type === TokenType.IDENT &&
-                (cur.value === 'output' || cur.value === 'input')
-              ) {
-                break;
-              }
-              this.advance();
-            }
+            // %input, %output, %ns, %function, etc. (DW 1.0 compatibility)
+            this.consumeHeaderDirectiveTokens();
           }
         } else if (tok.type === TokenType.IDENT && tok.value === 'output') {
-          this.advance();
-          this.expect(TokenType.IDENT); // application
-          this.expect(TokenType.SLASH); // /
-          this.expect(TokenType.IDENT); // json
+          this.advance(); // output
+          this.consumeHeaderDirectiveTokens();
         } else if (tok.type === TokenType.VAR) {
           declarations.push(this.parseVarDeclaration());
         } else if (tok.type === TokenType.FUN) {
@@ -156,26 +136,8 @@ export class Parser {
           declarations.push(this.parseImportDeclaration());
         } else if (tok.type === TokenType.IDENT && tok.value === 'input') {
           // bare `input payload application/json` — DW 2.0 standalone syntax
-          // Consume the full directive: input <name> <mime-type>
           this.advance(); // input
-          while (
-            !this.check(TokenType.EOF) &&
-            !this.check(TokenType.HEADER_SEPARATOR) &&
-            !this.check(TokenType.PERCENT) &&
-            !this.check(TokenType.VAR) &&
-            !this.check(TokenType.FUN) &&
-            !this.check(TokenType.TYPE) &&
-            !this.check(TokenType.IMPORT)
-          ) {
-            const cur = this.peek();
-            if (
-              cur.type === TokenType.IDENT &&
-              (cur.value === 'output' || cur.value === 'input')
-            ) {
-              break;
-            }
-            this.advance();
-          }
+          this.consumeHeaderDirectiveTokens();
         } else {
           this.advance();
         }
@@ -186,6 +148,28 @@ export class Parser {
     const body = this.parseExpression();
     this.expect(TokenType.EOF);
     return { type: 'Program', declarations, body };
+  }
+
+  /** Consume tokens belonging to a header directive (`output`, `input`, `%...`). */
+  private consumeHeaderDirectiveTokens(): void {
+    while (
+      !this.check(TokenType.EOF) &&
+      !this.check(TokenType.HEADER_SEPARATOR) &&
+      !this.check(TokenType.PERCENT) &&
+      !this.check(TokenType.VAR) &&
+      !this.check(TokenType.FUN) &&
+      !this.check(TokenType.TYPE) &&
+      !this.check(TokenType.IMPORT)
+    ) {
+      const cur = this.peek();
+      if (
+        cur.type === TokenType.IDENT &&
+        (cur.value === 'output' || cur.value === 'input')
+      ) {
+        break;
+      }
+      this.advance();
+    }
   }
 
   private parseVarDeclaration(): AST.VariableDeclaration {
@@ -429,19 +413,30 @@ export class Parser {
     return this.parsePipe();
   }
 
-  /** pipe → infix ("|>" infix)* */
+  /** pipe → default (("|>" | "then") default)* */
   private parsePipe(): AST.Expression {
     let left = this.parseDefault();
-    while (this.check(TokenType.PIPE)) {
+    while (this.check(TokenType.PIPE) || this.check(TokenType.THEN)) {
       const op = this.advance();
-      const right = this.parseDefault();
-      left = {
-        type: 'PipeExpression',
-        left,
-        right,
-        line: op.line,
-        column: op.column,
-      };
+      if (op.type === TokenType.THEN) {
+        const lambda = this.parseLambda();
+        left = {
+          type: 'ThenExpression',
+          left,
+          lambda,
+          line: op.line,
+          column: op.column,
+        };
+      } else {
+        const right = this.parseDefault();
+        left = {
+          type: 'PipeExpression',
+          left,
+          right,
+          line: op.line,
+          column: op.column,
+        };
+      }
     }
     return left;
   }
@@ -469,9 +464,21 @@ export class Parser {
       this.check(TokenType.MAP) ||
       this.check(TokenType.FILTER) ||
       this.check(TokenType.REDUCE) ||
+      (this.check(TokenType.IDENT) &&
+        this.peek().value === 'update' &&
+        this.peekAhead(1)?.type === TokenType.LBRACE) ||
       this.checkInfixFunction()
     ) {
       const op = this.advance();
+
+      if (
+        op.type === TokenType.IDENT &&
+        op.value === 'update' &&
+        this.check(TokenType.LBRACE)
+      ) {
+        left = this.parseUpdateExpression(left, op.line, op.column);
+        continue;
+      }
 
       // Determine if we need to parse a lambda or just a regular expression
       const isHigherOrder =
@@ -588,7 +595,7 @@ export class Parser {
     return left;
   }
 
-  /** comparison → range (compOp range)* */
+  /** comparison → range (compOp range | "is" IDENT)* */
   private parseComparison(): AST.Expression {
     let left = this.parseRange();
     while (
@@ -597,18 +604,30 @@ export class Parser {
       this.check(TokenType.LT) ||
       this.check(TokenType.LTE) ||
       this.check(TokenType.GT) ||
-      this.check(TokenType.GTE)
+      this.check(TokenType.GTE) ||
+      this.check(TokenType.IS)
     ) {
       const op = this.advance();
-      const right = this.parseRange();
-      left = {
-        type: 'BinaryExpression',
-        operator: op.value,
-        left,
-        right,
-        line: op.line,
-        column: op.column,
-      };
+      if (op.type === TokenType.IS) {
+        const targetType = this.expect(TokenType.IDENT).value;
+        left = {
+          type: 'IsExpression',
+          expression: left,
+          targetType,
+          line: op.line,
+          column: op.column,
+        };
+      } else {
+        const right = this.parseRange();
+        left = {
+          type: 'BinaryExpression',
+          operator: op.value,
+          left,
+          right,
+          line: op.line,
+          column: op.column,
+        };
+      }
     }
     return left;
   }
@@ -631,13 +650,14 @@ export class Parser {
     return left;
   }
 
-  /** additive → multiplicative (("+"|"-") multiplicative)* */
+  /** additive → multiplicative (("+"|"++"|"-"|"--") multiplicative)* */
   private parseAdditive(): AST.Expression {
     let left = this.parseMultiplicative();
     while (
       this.check(TokenType.PLUS) ||
       this.check(TokenType.PLUS_PLUS) ||
-      this.check(TokenType.MINUS)
+      this.check(TokenType.MINUS) ||
+      this.check(TokenType.MINUS_MINUS)
     ) {
       const op = this.advance();
       const right = this.parseMultiplicative();
@@ -709,13 +729,28 @@ export class Parser {
       if (
         this.check(TokenType.DOT) ||
         this.check(TokenType.DOTDOT) ||
+        this.check(TokenType.DOT_AT) ||
+        this.check(TokenType.DOT_STAR) ||
         this.check(TokenType.DOUBLE_COLON) ||
         this.check(TokenType.OPTIONAL_CHAIN)
       ) {
         const isDeep = this.check(TokenType.DOTDOT);
+        const isAttr = this.check(TokenType.DOT_AT);
+        const isMulti = this.check(TokenType.DOT_STAR);
         const isOptional = this.check(TokenType.OPTIONAL_CHAIN);
-        this.advance();
-        const prop = this.expectPropName();
+        const opTok = this.advance();
+        let prop: Token;
+        if (isAttr && !this.isPropNameToken(this.peek())) {
+          // `node.@` without attribute name returns the attribute map
+          prop = {
+            type: TokenType.IDENT,
+            value: '',
+            line: opTok.line,
+            column: opTok.column,
+          };
+        } else {
+          prop = this.expectPropName();
+        }
         expr = {
           type: 'MemberExpression',
           object: expr,
@@ -726,6 +761,8 @@ export class Parser {
             column: prop.column,
           },
           isDeep: isDeep || undefined,
+          isMulti: isMulti || undefined,
+          isAttr: isAttr || undefined,
           optional: isOptional || undefined,
           line: expr.line,
           column: expr.column,
@@ -827,6 +864,18 @@ export class Parser {
       };
     }
 
+    // Regex literal: /pattern/
+    if (tok.type === TokenType.REGEX) {
+      this.advance();
+      return {
+        type: 'RegexLiteral',
+        pattern: tok.value,
+        flags: '',
+        line: tok.line,
+        column: tok.column,
+      };
+    }
+
     // String literal
     if (tok.type === TokenType.STRING) {
       this.advance();
@@ -834,6 +883,38 @@ export class Parser {
         type: 'Literal',
         value: tok.value,
         raw: `"${tok.value}"`,
+        line: tok.line,
+        column: tok.column,
+      };
+    }
+
+    // Interpolated string literal: "Hello $(expr)!"
+    if (tok.type === TokenType.TEMPLATE_START) {
+      this.advance();
+      const parts: (string | AST.Expression)[] = [];
+      if (tok.value.length > 0) parts.push(tok.value);
+      while (true) {
+        const prev = this.inInfixLambda;
+        this.inInfixLambda = false;
+        const expr = this.parseExpression();
+        this.inInfixLambda = prev;
+        parts.push(expr);
+
+        const nextTok = this.peek();
+        if (nextTok.type === TokenType.TEMPLATE_MID) {
+          this.advance();
+          if (nextTok.value.length > 0) parts.push(nextTok.value);
+        } else if (nextTok.type === TokenType.TEMPLATE_END) {
+          this.advance();
+          if (nextTok.value.length > 0) parts.push(nextTok.value);
+          break;
+        } else {
+          throw new ParseError('Unterminated string interpolation', nextTok);
+        }
+      }
+      return {
+        type: 'TemplateStringExpression',
+        parts,
         line: tok.line,
         column: tok.column,
       };
@@ -863,12 +944,16 @@ export class Parser {
       };
     }
 
-    // Dollar / Double Dollar (Anonymous args)
-    if (tok.type === TokenType.DOLLAR || tok.type === TokenType.DOUBLE_DOLLAR) {
+    // Dollar / Double Dollar / Triple Dollar (Anonymous args)
+    if (
+      tok.type === TokenType.DOLLAR ||
+      tok.type === TokenType.DOUBLE_DOLLAR ||
+      tok.type === TokenType.TRIPLE_DOLLAR
+    ) {
       this.advance();
       return {
         type: 'AnonymousArgExpression',
-        name: tok.value as '$' | '$$',
+        name: tok.value as '$' | '$$' | '$$$',
         line: tok.line,
         column: tok.column,
       };
@@ -929,6 +1014,11 @@ export class Parser {
     // Do block: do { var ... --- body }
     if (tok.type === TokenType.DO) {
       return this.parseDoExpression();
+    }
+
+    // Using expression: using (x = 1, y = 2) x + y
+    if (tok.type === TokenType.USING) {
+      return this.parseUsingExpression();
     }
 
     throw new ParseError(`Unexpected token "${tok.value}" (${tok.type})`, tok);
@@ -1019,6 +1109,11 @@ export class Parser {
         column: tok.column,
       };
       this.advance();
+
+      if (this.check(TokenType.COLON)) {
+        this.advance();
+        paramNode.typeAnnotation = this.parseTypeAnnotation();
+      }
 
       if (this.check(TokenType.ASSIGN)) {
         this.advance(); // consume =
@@ -1199,6 +1294,7 @@ export class Parser {
               key: expr,
               value,
               shorthand: false,
+              dynamic: true,
               line: parenTok.line,
               column: parenTok.column,
             });
@@ -1399,17 +1495,34 @@ export class Parser {
     };
   }
 
+  private parseUsingExpression(): AST.UsingExpression {
+    const start = this.expect(TokenType.USING);
+    this.expect(TokenType.LPAREN);
+    const bindings: Array<{ name: string; value: AST.Expression }> = [];
+    while (!this.check(TokenType.RPAREN) && !this.check(TokenType.EOF)) {
+      const name = this.expect(TokenType.IDENT).value;
+      this.expect(TokenType.ASSIGN);
+      const value = this.parseExpression();
+      bindings.push({ name, value });
+      if (this.check(TokenType.COMMA)) this.advance();
+    }
+    this.expect(TokenType.RPAREN);
+    const body = this.inInfixLambda
+      ? this.parseLogical()
+      : this.parseExpression();
+    return {
+      type: 'UsingExpression',
+      bindings,
+      body,
+      line: start.line,
+      column: start.column,
+    };
+  }
+
   // ── match / case ──────────────────────────────────────────────────────────
 
   /**
-   * Parse `match { case pattern (if guard)? -> body ... else -> body }`.
-   * The subject has already been parsed; `match` token already consumed.
-   *
-   * Supported patterns:
-   *   case <literal>                -> expr   (value equality)
-   *   case is <TypeName>            -> expr   (type check)
-   *   case is <TypeName> if (...)   -> expr   (type check + guard; $ = subject)
-   *   else                          -> expr   (required catch-all)
+   * Parse `match { case pattern (if guard)? -> body ... (else -> body)? }`.
    */
   private parseMatchExpression(
     subject: AST.Expression,
@@ -1428,32 +1541,7 @@ export class Parser {
       } else if (this.check(TokenType.CASE)) {
         this.advance(); // case
 
-        let pattern: AST.MatchPattern;
-
-        if (this.check(TokenType.IS)) {
-          // `case is TypeName (if guard)?` — type check
-          this.advance(); // is
-          const typeName = this.expect(TokenType.IDENT).value;
-          pattern = { kind: 'type', typeName };
-        } else if (
-          this.check(TokenType.IDENT) &&
-          this.peekAhead(1)?.type === TokenType.IF
-        ) {
-          // `case q if condition` — named capture (binds value to `q` in guard + body)
-          const name = this.advance().value;
-          pattern = { kind: 'capture', name };
-        } else if (
-          this.check(TokenType.IDENT) &&
-          this.peekAhead(1)?.type === TokenType.ARROW
-        ) {
-          // `case q ->` — named capture with no guard (always matches)
-          const name = this.advance().value;
-          pattern = { kind: 'capture', name };
-        } else {
-          // `case <literal>` — value equality match
-          const value = this.parseAdditive();
-          pattern = { kind: 'literal', value };
-        }
+        const pattern = this.parseMatchPattern();
 
         // Optional guard: `if (expr)` or `if expr` — name or $ refers to the matched value
         let guard: AST.Expression | undefined;
@@ -1477,14 +1565,185 @@ export class Parser {
 
     this.expect(TokenType.RBRACE);
 
-    if (elseBody === null) {
-      throw new ParseError(
-        'match expression requires an `else` clause',
-        this.peek(),
-      );
+    return {
+      type: 'MatchExpression',
+      subject,
+      cases,
+      ...(elseBody !== null ? { elseBody } : {}),
+      line,
+      column,
+    };
+  }
+
+  private parseMatchPattern(): AST.MatchPattern {
+    if (this.check(TokenType.IS)) {
+      this.advance();
+      const typeName = this.expect(TokenType.IDENT).value;
+      return { kind: 'type', typeName };
     }
 
-    return { type: 'MatchExpression', subject, cases, elseBody, line, column };
+    if (
+      this.check(TokenType.IDENT) &&
+      this.peek().value === 'matches' &&
+      this.peekAhead(1)?.type === TokenType.REGEX
+    ) {
+      this.advance(); // matches
+      const regexTok = this.expect(TokenType.REGEX);
+      return { kind: 'regex', pattern: regexTok.value };
+    }
+
+    if (
+      this.check(TokenType.IDENT) &&
+      this.peekAhead(1)?.type === TokenType.IS
+    ) {
+      const name = this.advance().value;
+      this.advance(); // is
+      const typeName = this.expect(TokenType.IDENT).value;
+      return { kind: 'type', typeName, name };
+    }
+
+    if (
+      this.check(TokenType.IDENT) &&
+      this.peekAhead(1)?.type === TokenType.IDENT &&
+      this.peekAhead(1)?.value === 'matches' &&
+      this.peekAhead(2)?.type === TokenType.REGEX
+    ) {
+      const name = this.advance().value;
+      this.advance(); // matches
+      const regexTok = this.expect(TokenType.REGEX);
+      return { kind: 'regex', pattern: regexTok.value, name };
+    }
+
+    if (this.check(TokenType.LBRACE)) {
+      this.advance(); // {
+      const fields: Array<{ key: string; subpattern: AST.MatchPattern }> = [];
+      while (!this.check(TokenType.RBRACE) && !this.check(TokenType.EOF)) {
+        const keyTok = this.expectPropName();
+        let subpattern: AST.MatchPattern;
+        if (this.check(TokenType.COLON)) {
+          this.advance();
+          subpattern = this.parseMatchPattern();
+        } else {
+          // Shorthand `{ a, b }` binds field value to identifier of same name
+          subpattern = { kind: 'capture', name: keyTok.value };
+        }
+        fields.push({ key: keyTok.value, subpattern });
+        if (this.check(TokenType.COMMA)) this.advance();
+      }
+      this.expect(TokenType.RBRACE);
+      return { kind: 'object', fields };
+    }
+
+    if (this.check(TokenType.LBRACKET)) {
+      this.advance(); // [
+      const elements: AST.MatchPattern[] = [];
+      let tailName: string | undefined;
+      while (!this.check(TokenType.RBRACKET) && !this.check(TokenType.EOF)) {
+        const el = this.parseMatchPattern();
+        elements.push(el);
+        if (this.check(TokenType.TILDE)) {
+          this.advance(); // ~
+          tailName = this.expect(TokenType.IDENT).value;
+          break;
+        }
+        if (this.check(TokenType.COMMA)) this.advance();
+      }
+      this.expect(TokenType.RBRACKET);
+      return {
+        kind: 'array',
+        elements,
+        ...(tailName !== undefined ? { tailName } : {}),
+      };
+    }
+
+    if (this.check(TokenType.IDENT)) {
+      const next = this.peekAhead(1);
+      if (
+        next &&
+        (next.type === TokenType.IF ||
+          next.type === TokenType.ARROW ||
+          next.type === TokenType.COMMA ||
+          next.type === TokenType.RBRACE ||
+          next.type === TokenType.RBRACKET ||
+          next.type === TokenType.TILDE)
+      ) {
+        const name = this.advance().value;
+        return { kind: 'capture', name };
+      }
+    }
+
+    const value = this.parseAdditive();
+    return { kind: 'literal', value };
+  }
+
+  // ── update { case ... -> ... } ────────────────────────────────────────────
+
+  private parseUpdateExpression(
+    target: AST.Expression,
+    line: number,
+    column: number,
+  ): AST.UpdateExpression {
+    this.expect(TokenType.LBRACE);
+    const cases: AST.UpdateCase[] = [];
+
+    while (!this.check(TokenType.RBRACE) && !this.check(TokenType.EOF)) {
+      this.expect(TokenType.CASE);
+
+      let bindingName: string | undefined;
+      if (
+        this.check(TokenType.IDENT) &&
+        this.peekAhead(1)?.type === TokenType.IDENT &&
+        this.peekAhead(1)?.value === 'at'
+      ) {
+        bindingName = this.advance().value;
+        this.advance(); // consume `at`
+      }
+
+      const path: AST.UpdatePathSegment[] = [];
+      while (this.check(TokenType.DOT) || this.check(TokenType.LBRACKET)) {
+        if (this.check(TokenType.DOT)) {
+          this.advance();
+          const prop = this.expectPropName();
+          path.push({ kind: 'key', name: prop.value });
+        } else {
+          this.advance(); // [
+          const index = this.parseExpression();
+          this.expect(TokenType.RBRACKET);
+          path.push({ kind: 'index', index });
+        }
+      }
+
+      if (path.length === 0) {
+        throw new ParseError(
+          'update case requires a path starting with "." or "["',
+          this.peek(),
+        );
+      }
+
+      let upsert = false;
+      if (this.check(TokenType.BANG)) {
+        this.advance();
+        upsert = true;
+      }
+
+      let guard: AST.Expression | undefined;
+      if (this.check(TokenType.IF)) {
+        this.advance();
+        const hasParen = this.check(TokenType.LPAREN);
+        if (hasParen) this.advance();
+        guard = this.parseExpression();
+        if (hasParen) this.expect(TokenType.RPAREN);
+      }
+
+      this.expect(TokenType.ARROW);
+      const value = this.parseExpression();
+      cases.push({ path, upsert, bindingName, guard, value });
+
+      if (this.check(TokenType.COMMA)) this.advance();
+    }
+
+    this.expect(TokenType.RBRACE);
+    return { type: 'UpdateExpression', target, cases, line, column };
   }
 
   // ── Utilities ─────────────────────────────────────────────────────────────
@@ -1526,13 +1785,17 @@ export class Parser {
     return this.advance();
   }
 
-  private expectPropName(): Token {
-    const tok = this.peek();
-    const isProp =
+  private isPropNameToken(tok: Token): boolean {
+    return (
       tok.type === TokenType.IDENT ||
       tok.type === TokenType.STRING ||
-      Object.values(KEYWORDS).includes(tok.type);
-    if (!isProp) {
+      Object.values(KEYWORDS).includes(tok.type)
+    );
+  }
+
+  private expectPropName(): Token {
+    const tok = this.peek();
+    if (!this.isPropNameToken(tok)) {
       throw new ParseError(`Expected property name but got ${tok.type}`, tok);
     }
     return this.advance();

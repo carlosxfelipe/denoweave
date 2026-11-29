@@ -54,6 +54,7 @@ export type Value =
   | null
   | undefined
   | Date
+  | RegExp
   | TemporalValue
   | Value[]
   | DWObject

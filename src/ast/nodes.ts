@@ -31,9 +31,15 @@ export type NodeType =
   | 'TypeDeclaration'
   | 'DefaultExpression'
   | 'AsExpression'
+  | 'IsExpression'
   | 'DoExpression'
+  | 'UsingExpression'
   | 'MatchExpression'
+  | 'UpdateExpression'
   | 'AnonymousArgExpression'
+  | 'TemplateStringExpression'
+  | 'RegexLiteral'
+  | 'ThenExpression'
   | 'DynamicExpansion'
   | 'TemporalLiteral'
   | 'ImportDeclaration'
@@ -86,6 +92,10 @@ export interface MemberExpression extends BaseNode {
   property: Identifier;
   /** True if this is a deep descendant selector (`..`) */
   isDeep?: boolean;
+  /** True if this is a multi-value selector (`.*`) */
+  isMulti?: boolean;
+  /** True if this is an XML attribute selector (`.@`) */
+  isAttr?: boolean;
   /** True if this is an optional selector (`?.`) */
   optional?: boolean;
 }
@@ -127,6 +137,8 @@ export interface Property extends BaseNode {
   value: Expression;
   /** Shorthand: `{ name }` equivalent to `{ name: name }` */
   shorthand: boolean;
+  /** True when key was wrapped in parens: `{ (expr): value }` */
+  dynamic?: boolean;
 }
 
 /** `{ (expr) }` — dynamic object property expansion */
@@ -244,10 +256,37 @@ export interface AsExpression extends BaseNode {
   properties?: ObjectExpression;
 }
 
-/** `$` or `$$` */
+/** `expression is targetType` */
+export interface IsExpression extends BaseNode {
+  type: 'IsExpression';
+  expression: Expression;
+  targetType: string;
+}
+
+/** `"prefix $(expr) suffix"` */
+export interface TemplateStringExpression extends BaseNode {
+  type: 'TemplateStringExpression';
+  parts: (string | Expression)[];
+}
+
+/** `/pattern/` — DataWeave regex literal */
+export interface RegexLiteral extends BaseNode {
+  type: 'RegexLiteral';
+  pattern: string;
+  flags: string;
+}
+
+/** `left then lambda` — DW 2.3+ expression chaining */
+export interface ThenExpression extends BaseNode {
+  type: 'ThenExpression';
+  left: Expression;
+  lambda: Expression;
+}
+
+/** `$`, `$$`, or `$$$` */
 export interface AnonymousArgExpression extends BaseNode {
   type: 'AnonymousArgExpression';
-  name: '$' | '$$';
+  name: '$' | '$$' | '$$$';
 }
 
 /**
@@ -274,12 +313,24 @@ export interface DoExpression extends BaseNode {
   body: Expression;
 }
 
+/**
+ * `using (x = expr, ...) body` — inline local scope (DW 2.x).
+ */
+export interface UsingExpression extends BaseNode {
+  type: 'UsingExpression';
+  bindings: Array<{ name: string; value: Expression }>;
+  body: Expression;
+}
+
 // ── match / case ─────────────────────────────────────────────────────────────
 
 /** Pattern inside a `case` clause */
 export type MatchPattern =
   | { kind: 'literal'; value: Expression }
-  | { kind: 'type'; typeName: string }
+  | { kind: 'type'; typeName: string; name?: string }
+  | { kind: 'regex'; pattern: string; name?: string }
+  | { kind: 'object'; fields: Array<{ key: string; subpattern: MatchPattern }> }
+  | { kind: 'array'; elements: MatchPattern[]; tailName?: string }
   | { kind: 'capture'; name: string } // `case q if q > 0` — binds the value to `q`
   | { kind: 'else' };
 
@@ -292,17 +343,41 @@ export interface MatchCase {
 }
 
 /**
- * `subject match { case ... else -> expr }`
+ * `subject match { case ... (else -> expr)? }`
  *
  * DataWeave pattern matching. Cases are tested in order;
- * the first matching arm wins. An `else` arm is required.
+ * the first matching arm wins. `else` is optional (returns null when omitted).
  */
 export interface MatchExpression extends BaseNode {
   type: 'MatchExpression';
   subject: Expression;
   cases: MatchCase[];
-  /** Body for the `else` catch-all arm */
-  elseBody: Expression;
+  /** Optional body for the `else` catch-all arm */
+  elseBody?: Expression;
+}
+
+// ── update { case ... -> ... } ──────────────────────────────────────────────
+
+export type UpdatePathSegment =
+  { kind: 'key'; name: string } | { kind: 'index'; index: Expression };
+
+export interface UpdateCase {
+  path: UpdatePathSegment[];
+  upsert: boolean;
+  bindingName?: string;
+  guard?: Expression;
+  value: Expression;
+}
+
+/**
+ * `target update { case (ident at)? .path (if guard)? -> expr ... }`
+ *
+ * Immutable deep update operator (DataWeave 2.2+).
+ */
+export interface UpdateExpression extends BaseNode {
+  type: 'UpdateExpression';
+  target: Expression;
+  cases: UpdateCase[];
 }
 
 // ── Header Declarations ──────────────────────────────────────────────────────
@@ -373,9 +448,15 @@ export type Expression =
   | PipeExpression
   | DefaultExpression
   | AsExpression
+  | IsExpression
   | AnonymousArgExpression
+  | TemplateStringExpression
+  | RegexLiteral
+  | ThenExpression
   | DoExpression
+  | UsingExpression
   | MatchExpression
+  | UpdateExpression
   | TemporalLiteral
   | KeyExistenceExpression
   | NonNullExpression;

@@ -6,10 +6,14 @@ export enum TokenType {
   // ── Literals ──────────────────────────────────────────────
   NUMBER = 'NUMBER',
   STRING = 'STRING',
+  TEMPLATE_START = 'TEMPLATE_START', // "prefix $(
+  TEMPLATE_MID = 'TEMPLATE_MID', // ) mid $(
+  TEMPLATE_END = 'TEMPLATE_END', // ) suffix"
   BOOLEAN = 'BOOLEAN',
   NULL = 'NULL',
   DATE_LITERAL = 'DATE_LITERAL',
   PERIOD_LITERAL = 'PERIOD_LITERAL',
+  REGEX = 'REGEX',
 
   // ── Identifiers ───────────────────────────────────────────
   IDENT = 'IDENT',
@@ -35,12 +39,15 @@ export enum TokenType {
   CASE = 'CASE',
   IS = 'IS',
   TO = 'TO',
+  THEN = 'THEN',
   IMPORT = 'IMPORT',
   FROM = 'FROM',
 
   // ── Operators ─────────────────────────────────────────────
   DOT = 'DOT', // .
   DOTDOT = 'DOTDOT', // ..  (descendant selector)
+  DOT_AT = 'DOT_AT', // .@  (attribute selector)
+  DOT_STAR = 'DOT_STAR', // .*  (multi-value selector)
   ARROW = 'ARROW', // ->
   FAT_ARROW = 'FAT_ARROW', // =>
   COLON = 'COLON', // :
@@ -55,6 +62,7 @@ export enum TokenType {
   PLUS = 'PLUS', // +
   PLUS_PLUS = 'PLUS_PLUS', // ++
   MINUS = 'MINUS', // -
+  MINUS_MINUS = 'MINUS_MINUS', // --
   STAR = 'STAR', // *
   SLASH = 'SLASH', // /
 
@@ -80,9 +88,11 @@ export enum TokenType {
   // ── Special ───────────────────────────────────────────────
   DOLLAR = 'DOLLAR', // $
   DOUBLE_DOLLAR = 'DOUBLE_DOLLAR', // $$
+  TRIPLE_DOLLAR = 'TRIPLE_DOLLAR', // $$$
   QUESTION = 'QUESTION', // ? (key-existence postfix)
   OPTIONAL_CHAIN = 'OPTIONAL_CHAIN', // ?.
   BANG = 'BANG', // !
+  TILDE = 'TILDE', // ~ (array pattern cons [head ~ tail])
   EOF = 'EOF',
   ILLEGAL = 'ILLEGAL',
 }
@@ -109,10 +119,12 @@ export const KEYWORDS: Record<string, TokenType> = {
   case: TokenType.CASE,
   is: TokenType.IS,
   to: TokenType.TO,
+  then: TokenType.THEN,
   import: TokenType.IMPORT,
   from: TokenType.FROM,
   $: TokenType.DOLLAR,
   $$: TokenType.DOUBLE_DOLLAR,
+  $$$: TokenType.TRIPLE_DOLLAR,
   true: TokenType.BOOLEAN,
   false: TokenType.BOOLEAN,
   null: TokenType.NULL,

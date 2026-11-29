@@ -420,8 +420,10 @@ test('Evaluator: anonymous lambdas using $ and $$', () => {
   // filter: $ is item
   assertEquals(evaluate('[1, 2, 3, 4] filter ($ > 2)'), [3, 4]);
 
-  // reduce: $ is acc, $$ is item
+  // reduce: $ is item, $$ is acc (DW 2.x)
   assertEquals(evaluate('[1, 2, 3, 4] reduce ($ + $$)'), 10);
+  assertEquals(evaluate('["a", "b", "c"] reduce ($$ ++ $)'), 'abc');
+  assertEquals(evaluate('["a", "b"] reduce ($ ++ $$)'), 'ba');
 });
 
 // ── Infix higher-order functions ──────────────────────────────────────────────
@@ -469,11 +471,16 @@ test('Evaluator: infix flatMap', () => {
   assertEquals(evaluate('[[1, 2], [3]] flatMap $'), [1, 2, 3]);
 });
 
-test('Evaluator: infix mapObject ($ = value, $$ = key)', () => {
-  const result = evaluate('payload mapObject ($ * 2)', {
+test('Evaluator: infix mapObject ($ = value, $$ = key, $$$ = index)', () => {
+  const result = evaluate('payload mapObject { ($$): $ * 2 }', {
     payload: { a: 1, b: 2 },
   });
   assertEquals(result, { a: 2, b: 4 });
+
+  const renamed = evaluate('payload mapObject { (upper($$)): $$$ }', {
+    payload: { first: 10, second: 20 },
+  });
+  assertEquals(renamed, { FIRST: 0, SECOND: 1 });
 });
 
 test('Evaluator: infix filterObject', () => {
@@ -1007,5 +1014,297 @@ output multipart/form-data
   assertEquals(
     blocks.map((b) => b.format),
     ['dw', 'ndjson', 'xlsx', 'xlsx', 'multipart'],
+  );
+});
+
+// ── DataWeave 2.x 1:1 alignment ──────────────────────────────────────────────
+
+test('Evaluator: deep structural equality == and !=', () => {
+  assertEquals(evaluate('{ a: 1, b: [2, 3] } == { b: [2, 3], a: 1 }'), true);
+  assertEquals(evaluate('{ a: 1 } == { a: 2 }'), false);
+  assertEquals(evaluate('[1, { x: 2 }] != [1, { x: 3 }]'), true);
+  assertEquals(evaluate('|2024-01-15| == |2024-01-15|'), true);
+  assertEquals(evaluate('|2024-01-15| != |2024-01-16|'), true);
+});
+
+test('Evaluator: is type-check operator in expressions', () => {
+  assertEquals(evaluate('"hello" is String'), true);
+  assertEquals(evaluate('42 is Number'), true);
+  assertEquals(evaluate('true is Boolean'), true);
+  assertEquals(evaluate('[1, 2] is Array'), true);
+  assertEquals(evaluate('{ a: 1 } is Object'), true);
+  assertEquals(evaluate('null is Null'), true);
+  assertEquals(evaluate('|2024-01-15| is Date'), true);
+  assertEquals(evaluate('|2024-01-15| is Object'), false);
+  assertEquals(evaluate('|P1D| is Period'), true);
+  assertEquals(evaluate('"hello" is Number'), false);
+  assertEquals(
+    evaluate(`%dw 2.0
+type Positive = Number { minimum: 1 }
+---
+{ ok: 5 is Positive, bad: 0 is Positive }`),
+    { ok: true, bad: false },
+  );
+});
+
+test('Evaluator: match without else returns null when unmatched', () => {
+  const result = evaluate(`2 match {
+    case 1 -> "one"
+    case 3 -> "three"
+  }`);
+  assertEquals(result, null);
+});
+
+test('Evaluator: string interpolation $(expr)', () => {
+  const result = evaluate(
+    `"Hello $(user.name), score: $(user.score + 1), escaped: \\$(raw)"`,
+    { user: { name: 'Alice', score: 9 } },
+  );
+  assertEquals(result, 'Hello Alice, score: 10, escaped: $(raw)');
+  assertEquals(evaluate(`'Nested: $(upper("dw"))!'`), 'Nested: DW!');
+});
+
+test('Evaluator: regex literals /pattern/ and division disambiguation', () => {
+  assertEquals(evaluate('"hello123" matches /[a-z]+\\d+/'), true);
+  assertEquals(evaluate('scan("a1b2c3", /\\d/)'), ['1', '2', '3']);
+  assertEquals(evaluate('"a1b2" splitBy /\\d/'), ['a', 'b', '']);
+  assertEquals(evaluate('replace("a1b2", /\\d/, "X")'), 'aXbX');
+  assertEquals(evaluate('/abc/ is Regex'), true);
+  assertEquals(evaluate('/abc/ == /abc/'), true);
+  // Division must still work cleanly after identifiers, numbers, and parens
+  assertEquals(evaluate('10 / 2'), 5);
+  assertEquals(evaluate('(4 + 6) / 2'), 5);
+  assertEquals(evaluate('a / b', { a: 20, b: 4 }), 5);
+});
+
+test('Evaluator: - and -- removal operators on arrays and objects', () => {
+  assertEquals(evaluate('[1, 2, 3, 2] - 2'), [1, 3]);
+  assertEquals(evaluate('[{ a: 1 }, { a: 2 }] - { a: 1 }'), [{ a: 2 }]);
+  assertEquals(evaluate('{ a: 1, b: 2, c: 3 } - "b"'), { a: 1, c: 3 });
+  assertEquals(evaluate('[1, 2, 3, 4] -- [2, 4]'), [1, 3]);
+  assertEquals(evaluate('{ a: 1, b: 2, c: 3 } -- ["a", "c"]'), { b: 2 });
+  assertEquals(evaluate('{ a: 1, b: 2, c: 3 } -- { a: 1, b: 99 }'), {
+    b: 2,
+    c: 3,
+  });
+});
+
+test('Evaluator: then expression chaining (DW 2.3+)', () => {
+  assertEquals(evaluate('[1, 2, 3] map ($ * 2) then (arr) -> sizeOf(arr)'), 3);
+  assertEquals(evaluate('"hello" then upper($)'), 'HELLO');
+});
+
+test('Evaluator: built-in dw::* standard modules', () => {
+  assertEquals(
+    evaluate(`%dw 2.0
+import * from dw::core::Strings
+---
+{
+  camel: camelize("hello_world"),
+  dash: dasherize("helloWorld"),
+  under: underscore("helloWorld"),
+  before: substringBefore("a:b:c", ":"),
+  after: substringAfter("a:b:c", ":"),
+  pad: leftPad("5", 3, "0")
+}`),
+    {
+      camel: 'helloWorld',
+      dash: 'hello-world',
+      under: 'hello_world',
+      before: 'a',
+      after: 'b:c',
+      pad: '005',
+    },
+  );
+
+  assertEquals(
+    evaluate(`%dw 2.0
+import dw::core::Strings
+---
+Strings::upper(Strings::camelize("my_var"))`),
+    'MYVAR',
+  );
+
+  assertEquals(
+    evaluate(`%dw 2.0
+import * from dw::core::Arrays
+import * from dw::core::Objects
+import * from dw::core::Binaries
+import * from dw::Crypto
+---
+{
+  split: splitAt([1, 2, 3, 4], 2),
+  part: partition([1, 2, 3, 4], (x) -> x > 2),
+  keys: keySet({ a: 1, b: 2 }),
+  entries: entrySet({ a: 1 }),
+  b64: fromBase64(toBase64("dw2")),
+  hex: fromHex(toHex("dw2")),
+  sha: SHA256("abc")
+}`),
+    {
+      split: { l: [1, 2], r: [3, 4] },
+      part: { success: [3, 4], failure: [1, 2] },
+      keys: ['a', 'b'],
+      entries: [{ key: 'a', value: 1 }],
+      b64: 'dw2',
+      hex: 'dw2',
+      sha: 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    },
+  );
+
+  // Even when a custom moduleResolver is supplied (like in playground), dw::* falls back cleanly
+  assertEquals(
+    evaluate(
+      `%dw 2.0
+import camelize from dw::core::Strings
+---
+camelize("foo_bar")`,
+      {},
+      {
+        moduleResolver: (name) => {
+          throw new Error(`Not on disk: ${name}`);
+        },
+      },
+    ),
+    'fooBar',
+  );
+});
+
+test('Evaluator: native update { case ... -> ... } operator (DW 2.2+)', () => {
+  const original = {
+    user: { name: 'alice', age: 29 },
+    items: [
+      { id: 1, price: 50 },
+      { id: 2, price: 200 },
+    ],
+  };
+
+  const updated = evaluate(
+    `payload update {
+      case .user.name -> upper($)
+      case age at .user.age -> age + 1
+      case .items[1].price if ($ > 100) -> $ * 0.9
+      case .items[0].price if ($ > 100) -> $ * 0.9
+      case .missing -> "ignored"
+      case .meta.created! -> true
+    }`,
+    { payload: original },
+  );
+
+  assertEquals(updated, {
+    user: { name: 'ALICE', age: 30 },
+    items: [
+      { id: 1, price: 50 },
+      { id: 2, price: 180 },
+    ],
+    meta: { created: true },
+  });
+  // Must remain immutable
+  assertEquals(original.user.name, 'alice');
+});
+
+test('Evaluator: lambda parameter type annotations', () => {
+  assertEquals(evaluate('((x: Number) -> x * 2)(5)'), 10);
+  assertEquals(evaluate('((x: Number = 10) -> x + 1)()'), 11);
+  assertThrows(
+    () => evaluate('((x: Number) -> x * 2)("not-a-number")'),
+    undefined,
+    'expects Number, got String',
+  );
+});
+
+test('Evaluator: Date / now() temporal arithmetic and property access', () => {
+  const dt = new Date('2024-02-28T12:00:00.000Z');
+  const next = evaluate('d + |P1D|', { d: dt }) as Date;
+  assertEquals(next instanceof Date, true);
+  assertEquals(next.toISOString(), '2024-02-29T12:00:00.000Z');
+
+  const earlier = evaluate('d - |PT2H|', { d: dt }) as Date;
+  assertEquals(earlier.toISOString(), '2024-02-28T10:00:00.000Z');
+
+  assertEquals(
+    evaluate(
+      '{ y: |2024-02-28|.year, m: |2024-02-28|.month, d: |2024-02-28|.day }',
+    ),
+    { y: 2024, m: 2, d: 28 },
+  );
+  assertEquals(evaluate('now().year >= 2024'), true);
+  assertEquals(evaluate('(now() + |P1D|) is Date'), true);
+});
+
+test('Evaluator: multi-value selector (.*) and attribute selector (.@) on objects', () => {
+  const data = {
+    tags: ['a', 'b'],
+    single: 'only',
+    '@id': '42',
+    '@type': 'order',
+  };
+  assertEquals(evaluate('payload.*tags', { payload: data }), ['a', 'b']);
+  assertEquals(evaluate('payload.*single', { payload: data }), ['only']);
+  assertEquals(evaluate('payload.*missing', { payload: data }), []);
+  assertEquals(evaluate('payload.@id', { payload: data }), '42');
+  assertEquals(evaluate('payload.@', { payload: data }), {
+    id: '42',
+    type: 'order',
+  });
+});
+
+test('Evaluator: match destructuring (object, array, [head ~ tail]), regex, and typed binding', () => {
+  // Object destructuring + literal check + shorthand + guard
+  const objScript = `payload match {
+    case { kind: "admin", name: n } -> "ADMIN:" ++ upper(n)
+    case { kind: "user", name } if (name != "guest") -> "USER:" ++ name
+    else -> "OTHER"
+  }`;
+  assertEquals(
+    evaluate(objScript, { payload: { kind: 'admin', name: 'alice' } }),
+    'ADMIN:ALICE',
+  );
+  assertEquals(
+    evaluate(objScript, { payload: { kind: 'user', name: 'bob' } }),
+    'USER:bob',
+  );
+  assertEquals(
+    evaluate(objScript, { payload: { kind: 'user', name: 'guest' } }),
+    'OTHER',
+  );
+
+  // Array destructuring including [head ~ tail]
+  const arrScript = `payload match {
+    case [] -> "empty"
+    case [only] -> "single:" ++ (only as String)
+    case [head ~ tail] -> { first: head, rest: tail }
+  }`;
+  assertEquals(evaluate(arrScript, { payload: [] }), 'empty');
+  assertEquals(evaluate(arrScript, { payload: [7] }), 'single:7');
+  assertEquals(evaluate(arrScript, { payload: [1, 2, 3] }), {
+    first: 1,
+    rest: [2, 3],
+  });
+
+  // Regex matching and typed binding (`case s is String`)
+  const mixedScript = `payload match {
+    case parts matches /^([a-z]+)-(\\d+)$/ -> { tag: parts[1], num: parts[2] }
+    case matches /^(\\d+)$/ -> $[1] as Number
+    case s is String -> upper(s)
+    case n is Number -> n * 10
+  }`;
+  assertEquals(evaluate(mixedScript, { payload: 'ord-42' }), {
+    tag: 'ord',
+    num: '42',
+  });
+  assertEquals(evaluate(mixedScript, { payload: '99' }), 99);
+  assertEquals(evaluate(mixedScript, { payload: 'hello' }), 'HELLO');
+  assertEquals(evaluate(mixedScript, { payload: 5 }), 50);
+});
+
+test('Evaluator: using (...) inline local bindings (DW 2.x)', () => {
+  assertEquals(evaluate('using (a = 2, b = a * 3) a + b'), 8);
+  assertEquals(
+    evaluate(
+      'payload map using (name = upper($.name), bonus = $.score + 10) { name: name, bonus: bonus }',
+      { payload: [{ name: 'ana', score: 90 }] },
+    ),
+    [{ name: 'ANA', bonus: 100 }],
   );
 });

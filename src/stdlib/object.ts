@@ -79,8 +79,18 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
     const f = fn as DWFunction;
     const result: DWObject = {};
+    let idx = 0;
     for (const [k, v] of Object.entries(obj as DWObject)) {
-      result[k] = f(v, k);
+      const mapped = f(v, k, idx++);
+      if (mapped && typeof mapped === 'object' && !Array.isArray(mapped)) {
+        for (const [mk, mv] of Object.entries(mapped as DWObject)) {
+          result[mk] = mv;
+        }
+      } else if (mapped !== null && mapped !== undefined) {
+        throw new TypeError(
+          `mapObject: mapper must return an Object, got ${typeof mapped}`,
+        );
+      }
     }
     return result;
   }) as DWFunction,
@@ -89,8 +99,9 @@ export const OBJECT_FUNCTIONS: Record<string, Value> = {
     if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return {};
     const f = fn as DWFunction;
     const result: DWObject = {};
+    let idx = 0;
     for (const [k, v] of Object.entries(obj as DWObject)) {
-      if (f(v, k)) result[k] = v;
+      if (f(v, k, idx++)) result[k] = v;
     }
     return result;
   }) as DWFunction,
