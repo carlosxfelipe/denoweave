@@ -93,6 +93,7 @@ export enum TokenType {
   OPTIONAL_CHAIN = 'OPTIONAL_CHAIN', // ?.
   BANG = 'BANG', // !
   TILDE = 'TILDE', // ~ (array pattern cons [head ~ tail])
+  AT = 'AT', // @ (XML attribute literal @(k: v))
   EOF = 'EOF',
   ILLEGAL = 'ILLEGAL',
 }

@@ -6,6 +6,8 @@ import {
   type DWObject,
   Environment,
   type Value,
+  XML_PROP_ATTRS,
+  XML_SELF_ATTRS,
 } from './environment.ts';
 import { STDLIB } from '../stdlib/index.ts';
 import { BUILTIN_MODULES } from '../stdlib/modules.ts';
@@ -191,21 +193,40 @@ class Evaluator {
             } else {
               key = String(this.eval(prop.key, env));
             }
-            this.addProperty(result, key, this.eval(prop.value, env));
+            let val = this.eval(prop.value, env);
+            let attrsObj: DWObject | undefined;
+            if (prop.attrs) {
+              attrsObj = this.eval(prop.attrs, env) as DWObject;
+              if (
+                val !== null &&
+                typeof val === 'object' &&
+                !Array.isArray(val) &&
+                !(val instanceof Date) &&
+                !(val instanceof RegExp) &&
+                !temporal.isTemporal(val)
+              ) {
+                val = { ...(val as DWObject), [XML_SELF_ATTRS]: attrsObj };
+              }
+            }
+            this.addProperty(result, key, val, attrsObj);
           } else if (prop.type === 'DynamicExpansion') {
             const val = this.eval(prop.expression, env);
+            const mergeObj = (item: DWObject) => {
+              const itemAttrs = (
+                item as Record<symbol, Record<string, Value> | undefined>
+              )[XML_PROP_ATTRS];
+              for (const [k, v] of Object.entries(item)) {
+                this.addProperty(result, k, v, itemAttrs?.[k]);
+              }
+            };
             if (Array.isArray(val)) {
               for (const item of val) {
                 if (item && typeof item === 'object' && !Array.isArray(item)) {
-                  for (const [k, v] of Object.entries(item as DWObject)) {
-                    this.addProperty(result, k, v);
-                  }
+                  mergeObj(item as DWObject);
                 }
               }
             } else if (val && typeof val === 'object') {
-              for (const [k, v] of Object.entries(val as DWObject)) {
-                this.addProperty(result, k, v);
-              }
+              mergeObj(val as DWObject);
             }
           }
         }
@@ -712,6 +733,12 @@ class Evaluator {
     if (typeof obj !== 'object') return null;
 
     const dict = obj as DWObject;
+    const selfAttrs = (dict as Record<symbol, DWObject | undefined>)[
+      XML_SELF_ATTRS
+    ];
+    if (selfAttrs && typeof selfAttrs === 'object') {
+      return name === '' ? { ...selfAttrs } : (selfAttrs[name] ?? null);
+    }
     if (dict['_attrs'] && typeof dict['_attrs'] === 'object') {
       const attrs = dict['_attrs'] as DWObject;
       return name === '' ? { ...attrs } : (attrs[name] ?? null);
@@ -817,8 +844,14 @@ class Evaluator {
    * Adds a property to a DWObject. If the key already exists, groups the values
    * into an array to simulate DataWeave's duplicate key support.
    */
-  private addProperty(obj: DWObject, key: string, value: Value): void {
-    if (key in obj) {
+  private addProperty(
+    obj: DWObject,
+    key: string,
+    value: Value,
+    attrs?: Value,
+  ): void {
+    const alreadyPresent = key in obj;
+    if (alreadyPresent) {
       const existing = obj[key];
       if (Array.isArray(existing)) {
         existing.push(value);
@@ -827,6 +860,31 @@ class Evaluator {
       }
     } else {
       obj[key] = value;
+    }
+
+    const attrContainer = obj as Record<symbol, Record<string, Value>>;
+    if (attrs !== undefined) {
+      const store = (attrContainer[XML_PROP_ATTRS] ??= {});
+      if (alreadyPresent) {
+        const prev = store[key];
+        if (Array.isArray(prev)) {
+          prev.push(attrs);
+        } else {
+          store[key] = [prev ?? null, attrs];
+        }
+      } else {
+        store[key] = attrs;
+      }
+    } else if (alreadyPresent) {
+      const store = attrContainer[XML_PROP_ATTRS];
+      if (store && key in store) {
+        const prev = store[key];
+        if (Array.isArray(prev)) {
+          prev.push(null);
+        } else {
+          store[key] = [prev, null];
+        }
+      }
     }
   }
 

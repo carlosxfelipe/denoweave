@@ -237,3 +237,23 @@ test('Integration: XML → DSL .@ and .* selectors → JSON', () => {
     titles: ['DW Guide', 'Bun Runtime'],
   });
 });
+
+test('Integration: DSL @(attr: val) XML attribute syntax → toXML & toJSON', () => {
+  const result = evaluate(`{
+    order @(id: "ORD-1", priority: 1): {
+      price @(currency: "BRL"): 99.9,
+      ("note") @(lang: "pt"): "ok"
+    }
+  }`);
+
+  const xml = toXML(result);
+  assertEquals(xml.includes('<order id="ORD-1" priority="1">'), true);
+  assertEquals(xml.includes('<price currency="BRL">99.9</price>'), true);
+  assertEquals(xml.includes('<note lang="pt">ok</note>'), true);
+
+  // Attributes are accessible via .@ and ignored in JSON serialization
+  assertEquals(evaluate('r.order.@id', { r: result }), 'ORD-1');
+  assertEquals(JSON.parse(toJSON(result)), {
+    order: { price: 99.9, note: 'ok' },
+  });
+});

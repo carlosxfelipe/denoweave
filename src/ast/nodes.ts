@@ -139,6 +139,8 @@ export interface Property extends BaseNode {
   shorthand: boolean;
   /** True when key was wrapped in parens: `{ (expr): value }` */
   dynamic?: boolean;
+  /** Optional XML attributes: `tag @(id: 1): value` */
+  attrs?: ObjectExpression;
 }
 
 /** `{ (expr) }` — dynamic object property expansion */

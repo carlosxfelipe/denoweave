@@ -295,6 +295,8 @@ export class Lexer {
       }
       case '~':
         return this.makeToken(TokenType.TILDE, '~', line, col);
+      case '@':
+        return this.makeToken(TokenType.AT, '@', line, col);
       default:
         return this.makeToken(TokenType.ILLEGAL, ch, line, col);
     }

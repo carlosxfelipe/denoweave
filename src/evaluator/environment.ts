@@ -41,6 +41,14 @@ export type DWFunction = (...args: Value[]) => Value;
 /** A plain JS object used to represent DSL object literals. */
 export type DWObject = { [key: string]: Value };
 
+/** Internal symbol keys for DataWeave XML attributes (`tag @(k: v): val`). */
+export const XML_PROP_ATTRS: unique symbol = Symbol.for(
+  'denoweave.xmlPropAttrs',
+);
+export const XML_SELF_ATTRS: unique symbol = Symbol.for(
+  'denoweave.xmlSelfAttrs',
+);
+
 /**
  * The complete set of values the runtime can produce or consume.
  *

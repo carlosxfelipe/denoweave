@@ -1,4 +1,9 @@
-import type { DWObject, Value } from '../evaluator/environment.ts';
+import {
+  type DWObject,
+  type Value,
+  XML_PROP_ATTRS,
+  XML_SELF_ATTRS,
+} from '../evaluator/environment.ts';
 
 // ── Data model ────────────────────────────────────────────────────────────────
 
@@ -194,34 +199,77 @@ function serializeElement(
   return `${open}\n${inner}\n${pad}${close}`;
 }
 
+function formatPlainAttrs(attrs: Value): string {
+  if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) return '';
+  return Object.entries(attrs as DWObject)
+    .filter(([, v]) => v !== null && v !== undefined)
+    .map(([k, v]) => ` ${k}="${escapeXml(String(v))}"`)
+    .join('');
+}
+
 function serializePlain(
   tag: string,
   obj: DWObject,
   depth: number,
   indent: number,
+  selfAttrs?: Value,
 ): string {
   const pad = ' '.repeat(depth * indent);
-  const inner = Object.entries(obj)
+  const resolvedSelfAttrs =
+    selfAttrs ?? (obj as Record<symbol, Value | undefined>)[XML_SELF_ATTRS];
+  const attrStr = formatPlainAttrs(resolvedSelfAttrs);
+  const propAttrs = (obj as Record<symbol, Record<string, Value> | undefined>)[
+    XML_PROP_ATTRS
+  ];
+
+  const entries = Object.entries(obj);
+  if (entries.length === 0) {
+    return `${pad}<${tag}${attrStr} />`;
+  }
+
+  const inner = entries
     .map(([k, v]) => {
+      const childAttrs = propAttrs?.[k];
       if (v && typeof v === 'object' && !Array.isArray(v)) {
-        return serializePlain(k, v as DWObject, depth + 1, indent);
+        const itemAttrs = Array.isArray(childAttrs)
+          ? childAttrs[0]
+          : childAttrs;
+        return serializePlain(k, v as DWObject, depth + 1, indent, itemAttrs);
       }
       if (Array.isArray(v)) {
         return (v as Value[])
-          .map((item, i) =>
-            typeof item === 'object' && !Array.isArray(item) && item !== null
-              ? serializePlain(k, item as DWObject, depth + 1, indent)
-              : `${' '.repeat((depth + 1) * indent)}<${k} index="${i}">${escapeXml(
-                  String(item),
-                )}</${k}>`,
-          )
+          .map((item, i) => {
+            const itemAttrs = Array.isArray(childAttrs)
+              ? childAttrs[i]
+              : childAttrs;
+            if (
+              typeof item === 'object' &&
+              !Array.isArray(item) &&
+              item !== null
+            ) {
+              return serializePlain(
+                k,
+                item as DWObject,
+                depth + 1,
+                indent,
+                itemAttrs,
+              );
+            }
+            const itemAttrStr = itemAttrs
+              ? formatPlainAttrs(itemAttrs)
+              : ` index="${i}"`;
+            return `${' '.repeat((depth + 1) * indent)}<${k}${itemAttrStr}>${escapeXml(
+              String(item ?? ''),
+            )}</${k}>`;
+          })
           .join('\n');
       }
       const childPad = ' '.repeat((depth + 1) * indent);
-      return `${childPad}<${k}>${escapeXml(String(v ?? ''))}</${k}>`;
+      const childAttrStr = formatPlainAttrs(childAttrs);
+      return `${childPad}<${k}${childAttrStr}>${escapeXml(String(v ?? ''))}</${k}>`;
     })
     .join('\n');
-  return `${pad}<${tag}>\n${inner}\n${pad}</${tag}>`;
+  return `${pad}<${tag}${attrStr}>\n${inner}\n${pad}</${tag}>`;
 }
 
 function escapeXml(s: string): string {

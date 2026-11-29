@@ -1206,9 +1206,35 @@ export class Parser {
 
   private parseObjectExpression(): AST.ObjectExpression {
     const open = this.expect(TokenType.LBRACE);
+    const properties = this.parseObjectProperties(TokenType.RBRACE);
+    this.expect(TokenType.RBRACE);
+    return {
+      type: 'ObjectExpression',
+      properties,
+      line: open.line,
+      column: open.column,
+    };
+  }
+
+  private parseAttributeObject(): AST.ObjectExpression {
+    const atTok = this.expect(TokenType.AT);
+    this.expect(TokenType.LPAREN);
+    const properties = this.parseObjectProperties(TokenType.RPAREN);
+    this.expect(TokenType.RPAREN);
+    return {
+      type: 'ObjectExpression',
+      properties,
+      line: atTok.line,
+      column: atTok.column,
+    };
+  }
+
+  private parseObjectProperties(
+    stopToken: TokenType,
+  ): (AST.Property | AST.DynamicExpansion)[] {
     const properties: (AST.Property | AST.DynamicExpansion)[] = [];
 
-    while (!this.check(TokenType.RBRACE) && !this.check(TokenType.EOF)) {
+    while (!this.check(stopToken) && !this.check(TokenType.EOF)) {
       const keyTok = this.peek();
 
       if (this.check(TokenType.LPAREN)) {
@@ -1299,12 +1325,15 @@ export class Parser {
             });
           }
         } else {
-          // Dynamic expression key: `(expr): value` or dynamic expansion `(expr)`
+          // Dynamic expression key: `(expr) [@(attrs)]: value` or dynamic expansion `(expr)`
           const expr = this.parseExpression();
           this.expect(TokenType.RPAREN);
+          const attrs = this.check(TokenType.AT)
+            ? this.parseAttributeObject()
+            : undefined;
 
-          if (this.check(TokenType.COLON)) {
-            this.advance();
+          if (attrs || this.check(TokenType.COLON)) {
+            this.expect(TokenType.COLON);
             const value = this.parseExpression();
             properties.push({
               type: 'Property',
@@ -1312,6 +1341,7 @@ export class Parser {
               value,
               shorthand: false,
               dynamic: true,
+              ...(attrs ? { attrs } : {}),
               line: parenTok.line,
               column: parenTok.column,
             });
@@ -1395,8 +1425,12 @@ export class Parser {
           );
         }
 
+        const attrs = this.check(TokenType.AT)
+          ? this.parseAttributeObject()
+          : undefined;
+
         // Shorthand: `{ name }` → `{ name: name }`
-        if (!this.check(TokenType.COLON)) {
+        if (!attrs && !this.check(TokenType.COLON)) {
           if (key.type !== 'Identifier') {
             throw new ParseError(
               'Shorthand only valid for identifier keys',
@@ -1412,20 +1446,20 @@ export class Parser {
         } else {
           this.expect(TokenType.COLON);
           const value = this.parseExpression();
-          properties.push({ type: 'Property', key, value, shorthand: false });
+          properties.push({
+            type: 'Property',
+            key,
+            value,
+            shorthand: false,
+            ...(attrs ? { attrs } : {}),
+          });
         }
       }
 
       if (this.check(TokenType.COMMA)) this.advance();
     }
 
-    this.expect(TokenType.RBRACE);
-    return {
-      type: 'ObjectExpression',
-      properties,
-      line: open.line,
-      column: open.column,
-    };
+    return properties;
   }
 
   private parseArrayExpression(): AST.ArrayExpression {
